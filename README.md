@@ -1,0 +1,137 @@
+# security-weekly-worker
+
+每周网络安全事件订阅仓库 + PDF 周报的自动化流水线（MVP）。
+
+一个 TypeScript Cloudflare Worker：每周抓取可配置的网络安全 RSS 源 → 去重/归一化/分类（国内/国外 × 漏洞/事件/政策/其他）→ 生成结构化 JSON 与 Markdown 周报 → 用 `pdf-lib` 生成 PDF → PDF 存 R2（`reports/YYYY-Www.pdf`）→ 在 Cloudflare Artifacts 创建/更新周报仓库 `security-weekly-YYYY-Www` 并提交原始数据、JSON、Markdown、模板和脚本。
+
+## 目录结构
+
+```
+├── cloudflare.config.ts    # Worker 配置：ARTIFACTS / REPORTS_BUCKET 绑定 + 每周 Cron（仅配置，不部署）
+├── src/
+│   ├── index.ts            # scheduled handler + 本地测试入口（/run、/reports/*、/admin/*）
+│   ├── pipeline.ts         # 流水线编排
+│   ├── sources.ts          # 可配置源列表（新增数据源改这里）
+│   ├── fetch.ts            # 抓取与限速（串行 + 最小间隔 + 超时 + 单源失败隔离）
+│   ├── normalize.ts        # canonical URL / 标题哈希 / CVE 三级去重 + 归一化 + 分类
+│   ├── report.ts           # ISO 周计算、JSON/Markdown 生成、极简模板引擎
+│   ├── template.ts         # 内嵌模板常量（与 templates/weekly.md 保持一致，测试断言）
+│   ├── pdf.ts              # pdf-lib 生成 PDF（无 headless browser / 容器 / ffmpeg）
+│   ├── artifacts.ts        # Artifacts 仓库创建 + isomorphic-git 提交推送
+│   ├── memory-fs.ts        # 内存文件系统（供 isomorphic-git 在 Worker 内使用）
+│   ├── fixtures.ts         # 本地 fixture 样本数据
+│   └── types.ts            # 类型定义
+├── templates/weekly.md     # 周报模板（{{var}} + {{#list}}...{{/list}} 语法）
+├── fixtures/               # 解析器测试用 RSS/Atom 样本
+├── scripts/
+│   ├── local-test.mjs      # 纯 Node 本地验证（不起 dev server、不需要任何凭证）
+│   └── verify-remote.sh    # 真实 Cloudflare 端到端验证（需先 cf auth login）
+├── assets/font.ttf         # Noto Sans SC 子集（OFL 许可，GB2312+ASCII），PDF 中文渲染用
+└── out/                    # local-test 的本地输出（git 忽略）
+```
+
+## 本地运行与测试
+
+```sh
+npm install
+npm run typecheck        # tsc --noEmit
+npm run test:node        # 纯 Node：解析/去重/分类/模板/PDF 全链路，输出写入 out/
+```
+
+带模拟器的完整 Worker（本地 Artifacts + 本地 R2，均不需要 Cloudflare 凭证，需 git ≥ 2.32）：
+
+```sh
+npm run dev              # 即 cf dev，默认端口 8787
+```
+
+另开终端：
+
+```sh
+# 1) 上传 CJK 字体到（本地模拟）R2，只需一次
+curl -X POST http://localhost:8787/admin/upload-font --data-binary @assets/font.ttf
+
+# 2) 手动触发一次周报生成（fixture 数据；Artifacts 走本地模拟器）
+curl -X POST http://localhost:8787/run -H "content-type: application/json" \
+  -d '{"mode":"fixture"}'
+
+# 3) 从 R2 读回 PDF（本地可验证的读取方式）
+curl -o weekly.pdf http://localhost:8787/reports/2026-W53.pdf
+
+# 4) 本地触发 scheduled handler（模拟周一 Cron）
+curl "http://localhost:8787/cdn-cgi/local/scheduled"
+
+# 5) clone 本地 Artifacts 仓库验证
+RESP=$(curl -X POST http://localhost:8787/admin/read-token -H "content-type: application/json" -d '{"repo":"security-weekly-2026-w53"}')
+# 从 RESP 里取 remote 与 token（token 的 ?expires= 前段作为密码），然后：
+# git -c http.extraHeader="Authorization: Bearer <token>" clone "<remote>" verify-clone
+```
+
+## 如何新增数据源
+
+编辑 `src/sources.ts`，在 `SOURCES` 数组追加一项：
+
+```ts
+{
+  id: "my-feed",              // 唯一 ID（也用作 data/raw/<id>.json 文件名）
+  name: "My Security Feed",   // 显示名
+  url: "https://example.com/rss.xml",
+  format: "rss",              // "rss"（RSS2.0/Atom 自动嗅探）或 "json"（JSON Feed）
+  region: "foreign",          // "domestic" | "国外 foreign"
+  defaultCategory: "incident",// "vuln" | "incident" | "policy" | "other"（条目级规则可覆盖）
+  tags: ["news"],
+  maxItems: 30,
+}
+```
+
+约束：只用公开、免登录、允许聚合的源；抓取串行且两次请求间隔 ≥1.5s；只保留标题/摘要/链接，全文版权归原站。
+
+## 如何手动触发一次周报生成
+
+- 本地：`POST /run`（body：`{"mode":"fixture"|"live","now":"<ISO 时间>","skipArtifacts":true}`）
+- 本地模拟 Cron：`curl "http://localhost:8787/cdn-cgi/local/scheduled"`
+- 部署后：Dashboard 的 Cron "Trigger" / `cf workers triggers` 相关命令（本 MVP 未部署，仅供参考）
+
+## 真实 Cloudflare 资源（需认证）
+
+```sh
+cf auth login                 # 或 export CLOUDFLARE_API_TOKEN=***（Artifacts: Edit 权限）
+cf auth whoami
+cf artifacts namespaces list  # 确认 namespace（默认 default）
+./scripts/verify-remote.sh    # 端到端：创建真实仓库 → 推送 → 单独 clone 验证
+```
+
+生产化部署（本 MVP 明确不做，仅列出）：`cf r2 buckets create security-weekly-reports` → 上传字体 `cf r2 objects put security-weekly-reports fonts/cjk.ttf --file assets/font.ttf` → `cf deploy`（会启用 Cron）。部署前请删除或保护 `/admin/*` 路由。
+
+## 后续向周报仓库推送自己的代码
+
+Artifacts 仓库是标准 Git over HTTPS，凭证是**仓库级 token**（不是 Cloudflare API token）：
+
+```sh
+# 用 cf 签发写 token（1 小时有效），不要把 token 写进 remote URL 或 git config
+cf artifacts namespaces tokens create default --repo security-weekly-2026-w53 --scope write --ttl 3600
+
+# remote 用仓库的干净 URL；token 通过一次性 header 传入（仅作用于本次命令）
+git remote add origin <REPO_REMOTE_URL>
+git -c http.extraHeader="Authorization: Bearer <WRITE_TOKEN>" push origin main
+```
+
+只读 clone 同理（`--scope read`）。
+
+## 已知限制
+
+- **PDF 字体嵌入**：两个已踩过的坑及对策——(1) pdf-lib 对 CJK TTF 的运行时子集化（`subset: true`）会破坏字形渲染（乱字形），因此固定 `subset: false` 整体嵌入；(2) 字体残留 GSUB 时，ASCII 数字会被 fontkit 排版替换为高 gid 变体，而 pdf-lib 的 /W 宽度表未覆盖，渲染成 “2 0 2 6” 式异常间距，因此 `assets/font.ttf` 在构建期已剥离 GSUB/GPOS/GDEF 等排版表。代价：PDF 约 1.5MB，且部分阅读器的文本复制/提取不完整（无 ToUnicode 表）——**屏幕阅读与打印正常，文本提取受限**。
+- 本 MVP 未部署 Worker、未启用真实 Cron、未创建真实云端资源（见验收报告中的阻塞说明）。
+- RSS 抓取在部分网络环境/数据中心 IP 下会被源站拒绝（403/521/超时）；单源失败不影响整体，报告会记录失败原因。
+- 分类规则为关键词启发式，非精确分类；region 以源配置优先。
+- PDF 使用单一字重字体；无 CJK 字体时降级为 Helvetica（中文显示为 `?`）。
+- 摘要长度上限集中配置在 `src/text.ts`：抓取/归一化最多 500 字、Markdown 最多 200 字；文本在句界或词界收敛并以“……”提示截断。PDF 按字体实际渲染宽度自适应，摘要最多 4 行。
+- 每周一仓库、同周多次运行会追加提交（线性历史）；跨周自动新建仓库。
+- Artifacts 单文件上限 32 MiB；周报数据远低于该值。
+- `/admin/*` 路由无鉴权，仅供本地开发，生产部署前必须删除或加认证。
+- 未实现：MP4/视频、Containers、Browser Rendering、ffmpeg、邮件订阅（按要求排除）。
+
+## 安全约定
+
+- 凭证只来自环境变量 / `cf auth login` 交互认证 / `.dev.vars`（已被 `.gitignore` 忽略）。
+- token 不写入源码、Git 配置、remote URL、日志；Git 操作通过一次性 `http.extraHeader` 传递。
+- 不抓取需要登录/付费的源；遵守限速；UA 标明用途。

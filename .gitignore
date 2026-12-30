@@ -1,0 +1,24 @@
+# dependencies
+node_modules/
+
+# local Cloudflare state (local Artifacts simulator, R2 simulator, caches)
+.cloudflare/
+.wrangler/
+
+# secrets & local env — NEVER commit these
+.dev.vars
+.dev.vars.*
+.env
+.env.*
+!.env.example
+
+# generated output (local test artifacts; weekly data is committed to Artifacts repos, not here)
+out/
+*.log
+
+# clones created during verification
+verify-clone/
+artifacts-clone/
+
+# OS / editor
+.DS_Store

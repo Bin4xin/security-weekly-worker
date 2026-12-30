@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Example Security Feed</title>
+    <link>https://example.security/</link>
+    <description>Sample fixture feed for parser tests</description>
+    <item>
+      <title>Critical RCE flaw found in Example Server (CVE-2026-12345)</title>
+      <link>https://example.security/advisories/cve-2026-12345?utm_source=rss&amp;utm_medium=feed</link>
+      <description><![CDATA[A <b>critical</b> remote code execution vulnerability was patched this week.]]></description>
+      <pubDate>Mon, 28 Dec 2026 08:00:00 GMT</pubDate>
+      <category>Vulnerabilities</category>
+    </item>
+    <item>
+      <title>监管部门发布网络安全新规征求意见稿</title>
+      <link>https://example.security/policy/2026-12</link>
+      <description>新规对事件报告时限提出要求。</description>
+      <pubDate>Sun, 27 Dec 2026 02:00:00 GMT</pubDate>
+      <category>政策</category>
+    </item>
+    <item>
+      <title>  </title>
+      <link>https://example.security/empty-title</link>
+    </item>
+  </channel>
+</rss>
