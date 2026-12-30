@@ -1,0 +1,15 @@
+main:
+  "crontab: 0 9 * * 1":
+    - name: weekly-security-report
+      docker:
+        image: node:22
+        volumes:
+          - /root/.npm:copy-on-write
+      stages:
+        - name: install dependencies
+          script: npm ci
+        - name: verify and publish live report
+          script:
+            - npm run typecheck
+            - npm run test:node
+            - npm run report:live -- --output-dir . --push

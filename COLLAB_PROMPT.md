@@ -4,17 +4,17 @@
 
 ## 一、项目现状（截至 2026-12-30，均已实际验证，勿破坏）
 
-**流水线**：RSS 抓取（串行限速 1.5s + 超时 + 单源失败隔离，`src/fetch.ts`）→ 三级去重（canonical URL / 标题哈希 / CVE ID）+ 归一化分类（国内/国外 × 漏洞/事件/政策/其他，`src/normalize.ts`）→ 生成 JSON 与 Markdown 周报（极简模板引擎，模板 `templates/weekly.md` 与内嵌常量 `src/template.ts` 必须逐字节一致，有测试断言）→ pdf-lib 生成 PDF（`src/pdf.ts`，无 headless browser/容器）→ 写入 R2 `reports/YYYY-Www.pdf` → isomorphic-git + MemoryFS 推送 Cloudflare Artifacts 周报仓库 `security-weekly-YYYY-Www`（`src/artifacts.ts`，同周重复运行追加线性提交）。
+**流水线**：RSS 抓取（串行限速 1.5s + 超时 + 单源失败隔离，`src/fetch.ts`）→ 三级去重（canonical URL / 标题哈希 / CVE ID）+ 归一化分类（国内/国外 × 漏洞/事件/政策/其他，`src/normalize.ts`）→ 生成 JSON 与 Markdown 周报（极简模板引擎，模板 `templates/weekly.md` 与内嵌常量 `src/template.ts` 必须逐字节一致，有测试断言）→ pdf-lib 生成 PDF（`src/pdf.ts`，无 headless browser/容器）→ Worker 将 PDF 写入 R2 并发布 Cloudflare Artifacts；Node CLI（`scripts/generate-weekly.mjs`）使用相同生成核心（`src/generate.ts`），供 CNB 定时流水线输出报告到源码仓库。
 
-**代码结构**：`src/` 下 index（scheduled handler + /run、/reports/*、/admin/* 本地测试路由）、pipeline（编排）、sources（8 个可配置源）、fetch、normalize、report（含 ISO 周计算）、template、pdf、artifacts、memory-fs、fixtures、types；`scripts/local-test.mjs`（纯 Node 验证）、`scripts/verify-remote.sh`（真实云端端到端，备用）；`assets/font.ttf`（Noto Sans SC 子集，已剥 GSUB/GPOS/GDEF）。
+**代码结构**：`.cnb.yml`（CNB 周一 09:00 Asia/Shanghai 计划）、`src/` 下 index（scheduled handler + /run、/reports/*、/admin/* 本地测试路由）、pipeline（Worker 编排）、generate（Worker/CLI 共用生成）、sources（8 个可配置源）、fetch、normalize、report（含 ISO 周计算）、template、pdf、artifacts、memory-fs、fixtures、types；`scripts/generate-weekly.mjs`（Node CLI，可选受保护的 CNB Cron Git 发布）、`scripts/local-test.mjs`（纯 Node 验证）、`scripts/verify-remote.sh`（真实云端端到端，备用）；`assets/font.ttf`（Noto Sans SC 子集，已剥 GSUB/GPOS/GDEF）。
 
 **验证状态**：
-- `npm run typecheck`、`npm run test:node` 全部通过（含 poppler 渲染回归：字形块数 + 数字间距量化）；
+- `npm run typecheck`、`npm run test:node` 全部通过；CLI fixture 测试验证按周写出 Markdown/JSON/PDF/原始源文件，并拒绝非 Cron 推送。PDF 截图基线差异 0.0000%；
 - `cf dev` 本地模拟器（Artifacts local + R2 local）全链路通过：创建仓库 → 推送 → clone 验证 → R2 读回 PDF → `/cdn-cgi/local/scheduled` 触发；
-- live 模式已实测：可达源为 Solidot（国内，综合科技资讯）、Krebs on Security、Schneier on Security；CISA/BleepingComputer/CNVD 对数据中心 IP 拒绝（403/521），Freebuf 返回 WAF 拦截页——报告需如实记录源失败状态；
-- live 实测产出 40 条事件（国内 20 / 国外 20），链接抽查真实可达。
+- 手动 live CLI 实测生成 `2026-W53`：46 条事件、8 个原始源文件、PDF 1,543,476 bytes / A4 7 页；Freebuf、Solidot、Krebs、Schneier 成功，CISA、BleepingComputer、The Hacker News、CNVD 失败状态如实记录。输出留在 `out/cnb-live-smoke/`，没有推送；
+- CNB 配置和 CLI 仅本地实现；推送到 CNB 前不生效，不自动启用远程定时任务。
 
-**环境**：Node 22、git 2.43、cf CLI 1.4.0（~/.npm-global/bin）、wrangler 4.177。Cloudflare 认证未打通（无 API token，两次 OAuth 设备码未获批），真实云端资源尚未创建；用户明确“不推送代码”。
+**环境**：Node 22、git 2.43、cf CLI 1.4.0（~/.npm-global/bin）、wrangler 4.177。Cloudflare 认证未打通（无 API token，两次 OAuth 设备码未获批），真实云端资源尚未创建；用户明确“不推送代码”。CNB 配置和 CLI 仅本地实现，除非用户另行明确要求，不推送到远端或启用真实计划任务。
 
 ## 二、硬约束（违反即停）
 
@@ -51,6 +51,12 @@
 
 原文尾“本报告由 security-weekly-worker 自动生成，仅聚合公开标题/摘要并附原文链接，全文版权归各原站所有。”已按用户要求删除，PDF 与 Markdown 文尾仅保留一行：“版权声明：内容版权归各原站所有。”（改动位置：`src/pdf.ts`、`templates/weekly.md`、`src/template.ts` 三处同步，测试断言模板一致性通过）。后续不得恢复长声明。
 
+### 需求 5：CNB live CLI + 周报持久化 ✅ 已实现（2026-12-30）
+
+`src/generate.ts` 提供 Worker 与 Node CLI 共用的抓取/过滤/去重/可选翻译/Markdown/JSON/PDF 生成核心。`scripts/generate-weekly.mjs` 支持 `--mode live|fixture`、输出目录、CJK 字体和可选翻译配置；默认写入被忽略的 `out/`。只有 CNB 定时事件且提供 `CNB_TOKEN` 时才允许 `--push`，报告以按周目录写入源码仓库，并通过临时 Git askpass 使用 token，避免写入 URL、Git 配置或日志。
+
+`.cnb.yml` 配置 `main` 分支每周一 09:00（Asia/Shanghai）先执行类型检查和本地测试，再 live 生成周报并推送到 `main`。配置只定义 Cron 事件、不定义 push 事件，防止报告提交造成流水线循环。CNB 定时配置需推送至 CNB 后才会生效；本次代码改动不自动推送、不触发远程流水线。翻译仍默认关闭，CNB 密钥仓库导入为可选配置；CNB CLI 当前没有跨次运行的翻译缓存，重复条目可能重复调用 provider。
+
 ## 五、其他未来方向（按优先级，逐项提议→实现→验证）
 
 1. 测试加固：local-test 已补充摘要、过滤、翻译、CVE 小写和 ISO 周跨年断言；仍可补分类规则边界并评估是否引入 vitest。
@@ -59,6 +65,7 @@
 4. 报告质量：分类规则可配置化、tags 归并策略；CVE 大小写目前已覆盖。
 5. Artifacts 提交：commit message 规范化、同周重复运行无变更则跳过提交；data/raw 现在只保留成功源。
 6. 源管理：源健康度标记（连续失败 N 次在报告中降级提示）、按源配置区域/分类覆盖。
+7. CNB Runner 的 live 网络出口与每个 RSS 源成功率需在实际调度前手动验证；源码仓库会因每周 PDF 增长（当前约 1.5MB/周）。
 
 ## 六、交付方式
 

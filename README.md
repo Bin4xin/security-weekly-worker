@@ -2,15 +2,17 @@
 
 每周网络安全事件订阅仓库 + PDF 周报的自动化流水线（MVP）。
 
-一个 TypeScript Cloudflare Worker：每周抓取可配置的网络安全 RSS 源 → 安全相关性过滤、去重/归一化/分类（国内/国外 × 漏洞/事件/政策/其他）→ 可选翻译国外标题与摘要首句 → 生成结构化 JSON 与 Markdown 周报 → 用 `pdf-lib` 生成可配置版式的 PDF → PDF 存 R2（`reports/YYYY-Www.pdf`）→ 在 Cloudflare Artifacts 创建/更新周报仓库 `security-weekly-YYYY-Www` 并提交成功源的原始数据、JSON、Markdown、模板和脚本。
+项目提供 Cloudflare Worker 与 CNB Node CLI 两种运行入口，共用抓取、筛选、翻译、Markdown/JSON/PDF 生成逻辑。Worker 将 PDF 存入 R2 并发布到 Cloudflare Artifacts；CNB 每周定时运行 live CLI，将按周归档的 Markdown、JSON、PDF 和源数据提交到当前源码仓库。
 
 ## 目录结构
 
 ```
+├── .cnb.yml                # CNB：每周一 09:00（上海时间）抓取并提交周报
 ├── cloudflare.config.ts    # Worker 配置：ARTIFACTS / REPORTS_BUCKET 绑定 + 每周 Cron（仅配置，不部署）
 ├── src/
 │   ├── index.ts            # scheduled handler + 本地测试入口（/run、/reports/*、/admin/*）
 │   ├── pipeline.ts         # 流水线编排
+│   ├── generate.ts         # Worker 与 Node CLI 共用的报告生成核心
 │   ├── sources.ts          # 可配置源列表（新增数据源改这里）
 │   ├── fetch.ts            # 抓取与限速（串行 + 最小间隔 + 超时 + 单源失败隔离）
 │   ├── normalize.ts        # 安全相关性筛选 + canonical URL / 标题哈希 / CVE 去重 + 分类
@@ -27,9 +29,10 @@
 ├── fixtures/               # RSS/Atom 样本与 PDF 截图基线
 ├── scripts/
 │   ├── local-test.mjs      # 纯 Node 本地验证（不起 dev server、不需要任何凭证）
+│   ├── generate-weekly.mjs # Node CLI：真实抓取/生成，CNB Cron 负责提交报告
 │   └── verify-remote.sh    # 真实 Cloudflare 端到端验证（需先 cf auth login）
 ├── assets/font.ttf         # Noto Sans SC 子集（OFL 许可，GB2312+ASCII），PDF 中文渲染用
-└── out/                    # local-test 的本地输出（git 忽略）
+└── out/                    # local-test 与 CLI 的本地输出（git 忽略）
 ```
 
 ## 本地运行与测试
@@ -38,7 +41,28 @@
 npm install
 npm run typecheck        # tsc --noEmit
 npm run test:node        # 纯 Node：解析/过滤/去重/翻译 mock/模板/PDF 截图回归，输出写入 out/
+npm run report:fixture -- --now 2026-12-30T01:00:00Z # fixture CLI 冒烟，写入 out/
+npm run report:live -- --output-dir out              # 手动实时抓取，不提交 Git
 ```
+
+### CNB 每周定时生成
+
+仓库根目录的 `.cnb.yml` 在 `main` 分支配置每周一 **09:00（Asia/Shanghai）** 运行，依次安装依赖、执行类型检查与本地回归，再用 live 模式生成 Markdown、JSON、PDF 和每源抓取结果。报告按周写入并提交到当前源码仓库：
+
+- `reports/YYYY-Www.md`
+- `reports/YYYY-Www.pdf`
+- `data/events/YYYY-Www.json`
+- `data/raw/YYYY-Www/<source-id>.json`
+
+CLI 默认写到被忽略的 `out/`，不会提交；CNB 配置显式指定仓库根目录并传 `--push`。发布保护要求 `CNB_IS_CRONEVENT=true`、存在临时 `CNB_TOKEN`、输出目录为仓库根目录、index 无既有暂存改动，且 `origin` 的 HTTPS 主机和路径与 CNB 注入的当前仓库信息完全一致。凭证仅通过临时 Git askpass 子进程读取，不写入 remote URL、Git 配置或日志。当前 `.cnb.yml` 只声明定时事件，没有 `push` 事件，不会因报告提交触发自身循环。
+
+本地手动运行 live CLI 只生成文件，不会推送：
+
+```sh
+npm run report:live -- --output-dir out
+```
+
+翻译仍是可选项。若需在 CNB 打开翻译，应把 `TRANSLATION_API_URL`、`TRANSLATION_API_KEY` 和可选 `TRANSLATION_MODEL` 放在受限的 CNB 密钥仓库，并通过 `.cnb.yml` 的 `imports` 引入；不要把 key 提交到源码仓库。CNB 定时任务以最后修改定时配置的用户身份运行，`CNB_TOKEN` 默认仅可访问当前仓库。新增的定时配置须推送到 CNB 仓库后才会生效；本次不会自动推送或启动远端任务。
 
 带模拟器的完整 Worker（本地 Artifacts + 本地 R2，均不需要 Cloudflare 凭证，需 git ≥ 2.32）：
 
@@ -106,7 +130,7 @@ npm run dev
 
 本地把 `TRANSLATION_API_KEY=...` 放入 `.dev.vars`（该文件已忽略）；部署环境通过 Cloudflare secret 配置同名 secret。不要把 key 放在 `.env.example`、命令参数、remote URL 或日志中。
 
-启用后只翻译国外事件标题和摘要首句；Markdown/PDF 标注翻译状态并显示译文标题对应的原文标题，完整原文也保存在 JSON。翻译结果以 provider 和 canonical URL 为键缓存在 R2 的 `cache/translations/v1/`，相同源条目重复运行不会重复调用 provider。未配置时保留原文并标“未翻译”；调用失败时保留原文并标“翻译失败”。翻译调用仅在显式配置 provider 后发生。
+启用后只翻译国外事件标题和摘要首句；Markdown/PDF 标注翻译状态并显示译文标题对应的原文标题，完整原文也保存在 JSON。Worker 翻译结果以 provider 和 canonical URL 为键缓存在 R2 的 `cache/translations/v1/`，相同源条目重复运行不会重复调用 provider；CNB CLI 当前不保留跨次运行的翻译缓存，重复出现的国外条目可能再次调用 provider。未配置时保留原文并标“未翻译”；调用失败时保留原文并标“翻译失败”。翻译调用仅在显式配置 provider 后发生。
 
 ### PDF 版式
 
@@ -154,6 +178,7 @@ git -c http.extraHeader="Authorization: Bearer <WRITE_TOKEN>" push origin main
 - PDF 使用单一字重字体；无 CJK 字体时降级为 Helvetica（中文显示为 `?`）。
 - 摘要长度上限集中配置在 `src/text.ts`：抓取/归一化最多 500 字、Markdown 最多 200 字；文本在句界或词界收敛并以“……”提示截断。PDF 按字体实际渲染宽度自适应，摘要最多 4 行。
 - 每周一仓库、同周多次运行会追加提交（线性历史）；跨周自动新建仓库。
+- CNB 报告保留在源码仓库 Git 历史中，PDF 当前约 1.5MB/周；这是为了在不依赖 Cloudflare R2 的情况下提供可追溯产物，长期使用需留意仓库体积。
 - Artifacts 单文件上限 32 MiB；周报数据远低于该值。
 - `/admin/*` 路由无鉴权，仅供本地开发，生产部署前必须删除或加认证。
 - 未实现：MP4/视频、Containers、Browser Rendering、ffmpeg、邮件订阅（按要求排除）。

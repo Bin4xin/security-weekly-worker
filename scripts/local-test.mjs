@@ -13,7 +13,14 @@
  * 说明：本脚本不触碰任何凭证。Artifacts / R2 的验证在 cf dev 与
  * scripts/verify-remote.sh 中完成。
  */
-import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -444,6 +451,99 @@ try {
 } catch {
   console.log("  · 未安装 poppler(pdftoppm)，跳过渲染回归检查");
 }
+
+// ---- 6. CNB Node CLI ----
+console.log("[6/6] CNB Node CLI");
+const { execFileSync, spawnSync } = await import("node:child_process");
+const cliOutDir = mkdtempSync(join(outDir, "cnb-cli-smoke-"));
+const cliResult = execFileSync(
+  process.execPath,
+  [
+    "--import",
+    "tsx",
+    "scripts/generate-weekly.mjs",
+    "--mode",
+    "fixture",
+    "--now",
+    now.toISOString(),
+    "--output-dir",
+    cliOutDir,
+  ],
+  { cwd: root, encoding: "utf8" },
+);
+const cliJsonPath = join(cliOutDir, "data/events/2026-W53.json");
+const cliPdfPath = join(cliOutDir, "reports/2026-W53.pdf");
+const cliMarkdownPath = join(cliOutDir, "reports/2026-W53.md");
+const cliReport = JSON.parse(readFileSync(cliJsonPath, "utf8"));
+check(
+  "CLI fixture mode writes weekly JSON, Markdown, PDF, and raw source files",
+  cliReport.mode === "fixture" &&
+    existsSync(cliMarkdownPath) &&
+    readFileSync(cliPdfPath).subarray(0, 5).toString() === "%PDF-" &&
+    existsSync(join(cliOutDir, "data/raw/2026-W53/cnvd.json")),
+  cliResult,
+);
+check(
+  "CLI fixture report warns that links are placeholders",
+  readFileSync(cliMarkdownPath, "utf8").includes("链接为占位地址"),
+);
+const deniedPushDir = join(outDir, `.cnb-push-denied-${process.pid}`);
+const deniedPush = spawnSync(
+  process.execPath,
+  [
+    "--import",
+    "tsx",
+    "scripts/generate-weekly.mjs",
+    "--mode",
+    "live",
+    "--output-dir",
+    deniedPushDir,
+    "--push",
+  ],
+  {
+    cwd: root,
+    env: { ...process.env, CNB_IS_CRONEVENT: "false" },
+    encoding: "utf8",
+  },
+);
+check(
+  "CLI refuses Git publish outside a CNB scheduled event before writing",
+  deniedPush.status !== 0 &&
+    deniedPush.stderr.includes("only allowed from a CNB scheduled event") &&
+    !existsSync(deniedPushDir),
+  deniedPush.stderr,
+);
+const mismatchedRemote = spawnSync(
+  process.execPath,
+  [
+    "--import",
+    "tsx",
+    "scripts/generate-weekly.mjs",
+    "--mode",
+    "live",
+    "--output-dir",
+    root,
+    "--push",
+  ],
+  {
+    cwd: root,
+    env: {
+      ...process.env,
+      CNB_IS_CRONEVENT: "true",
+      CNB_TOKEN: "test-only",
+      CNB_WEB_HOST: "untrusted.invalid",
+      CNB_REPO_SLUG: "sentinel-seclab/security-weekly-worker",
+    },
+    encoding: "utf8",
+  },
+);
+check(
+  "CLI refuses to send CNB_TOKEN to an origin outside the current CNB repository",
+  mismatchedRemote.status !== 0 &&
+    mismatchedRemote.stderr.includes("does not match this CNB repository"),
+  mismatchedRemote.stderr,
+);
+rmSync(cliOutDir, { recursive: true, force: true });
 
 console.log("");
 if (failures) {

@@ -1,35 +1,23 @@
 import { publishWeeklyRepo, weeklyRepoName, type RepoFile } from "./artifacts";
-import { fetchAllSources } from "./fetch";
-import { fixtureDumps } from "./fixtures";
-import { normalizeAndDedupe } from "./normalize";
-import { FONT_R2_KEY, generateWeeklyPdf } from "./pdf";
+import { generateWeeklyReport, type GenerateWeeklyReportOptions } from "./generate";
+import { FONT_R2_KEY } from "./pdf";
 import {
   createHttpTranslationProvider,
-  translateEvents,
   type TranslationCache,
-  type TranslationProvider,
 } from "./translate";
-import {
-  buildReport,
-  renderWeeklyMarkdown,
-  reportJson,
-} from "./report";
-import { SOURCES } from "./sources";
 import { DEFAULT_WEEKLY_TEMPLATE } from "./template";
-import type { Env, EventProcessingStats, RawSourceDump } from "./types";
+import type { Env, EventProcessingStats } from "./types";
 
-export interface PipelineOptions {
-  mode: "fixture" | "live";
-  /** 覆盖"现在"（ISO 时间字符串），便于复现某周 */
-  now?: string;
+export interface PipelineOptions
+  extends Omit<
+    GenerateWeeklyReportOptions,
+    | "securityRelevanceThreshold"
+    | "translationCache"
+    | "translationConfigurationError"
+    | "fontBytes"
+  > {
   /** 跳过 Artifacts 发布（仅本地调试 PDF/R2 时用） */
   skipArtifacts?: boolean;
-  /** 覆盖源列表（测试注入） */
-  sources?: typeof SOURCES;
-  /** 直接注入抓取结果（测试用） */
-  dumpsOverride?: RawSourceDump[];
-  /** 注入翻译器（测试用） */
-  translationProvider?: TranslationProvider;
 }
 
 export interface PipelineResult {
@@ -101,27 +89,6 @@ export async function runWeeklyPipeline(
   env: Env,
   opts: PipelineOptions,
 ): Promise<PipelineResult> {
-  const now = opts.now ? new Date(opts.now) : new Date();
-  const sources = opts.sources ?? SOURCES;
-
-  // 1. 抓取（fixture 或真实源）
-  const dumps =
-    opts.dumpsOverride ??
-    (opts.mode === "fixture"
-      ? fixtureDumps(now)
-      : await fetchAllSources(sources));
-
-  // 2. 相关性过滤 + 归一化 + 去重 + 分类
-  const thresholdValue = env.SECURITY_RELEVANCE_THRESHOLD?.trim();
-  const minimumSecurityMatches = thresholdValue ? Number(thresholdValue) : 1;
-  if (!Number.isInteger(minimumSecurityMatches) || minimumSecurityMatches < 1) {
-    throw new Error("SECURITY_RELEVANCE_THRESHOLD must be a positive integer");
-  }
-  const { events, stats } = normalizeAndDedupe(dumps, sources, {
-    minimumSecurityMatches,
-  });
-
-  // 3. 国外条目可选翻译（API 凭证仅从 Worker secret / .dev.vars 读取）
   let translationProvider = opts.translationProvider;
   let translationConfigurationError = false;
   if (
@@ -153,18 +120,8 @@ export async function runWeeklyPipeline(
       });
     },
   };
-  const translated = await translateEvents(events, {
-    provider: translationProvider,
-    cache: translationProvider ? translationCache : undefined,
-    configurationError: translationConfigurationError,
-  });
 
-  // 4. 报告（JSON + Markdown）
-  const report = buildReport(translated.events, now, opts.mode, stats);
-  const eventsJson = reportJson(report);
-  const weeklyMd = renderWeeklyMarkdown(report, dumps, DEFAULT_WEEKLY_TEMPLATE);
-
-  // 5. PDF（pdf-lib；CJK 字体优先从 R2 读取）
+  // PDF（pdf-lib；CJK 字体优先从 R2 读取）
   let fontBytes: Uint8Array | null = null;
   try {
     const fontObj = await env.REPORTS_BUCKET.get(FONT_R2_KEY);
@@ -172,7 +129,18 @@ export async function runWeeklyPipeline(
   } catch {
     // R2 不可用时仍生成 PDF（无 CJK 字体会降级，见 pdf.ts）
   }
-  const pdfBytes = await generateWeeklyPdf(report, { fontBytes });
+  const generated = await generateWeeklyReport({
+    mode: opts.mode,
+    now: opts.now,
+    sources: opts.sources,
+    dumpsOverride: opts.dumpsOverride,
+    securityRelevanceThreshold: env.SECURITY_RELEVANCE_THRESHOLD,
+    translationProvider,
+    translationCache: translationProvider ? translationCache : undefined,
+    translationConfigurationError,
+    fontBytes,
+  });
+  const { report, dumps, eventsJson, weeklyMd, pdfBytes } = generated;
   const pdfPath = `reports/${report.weekId}.pdf`;
   await env.REPORTS_BUCKET.put(pdfPath, pdfBytes, {
     httpMetadata: { contentType: "application/pdf" },
@@ -213,7 +181,7 @@ export async function runWeeklyPipeline(
         env.ARTIFACTS,
         repoName,
         files,
-        `feat: weekly digest ${report.weekId} (${events.length} events, ${opts.mode})`,
+        `feat: weekly digest ${report.weekId} (${report.totalEvents} events, ${opts.mode})`,
       );
       artifactsResult = {
         repoName: published.repoName,
@@ -233,9 +201,9 @@ export async function runWeeklyPipeline(
     ok: true,
     weekId: report.weekId,
     mode: opts.mode,
-    eventCount: events.length,
-    dedupe: stats,
-    translation: translated.stats,
+    eventCount: report.totalEvents,
+    dedupe: report.processing,
+    translation: generated.translation,
     sources: dumps.map((d) => ({
       id: d.sourceId,
       count: d.itemCount,
