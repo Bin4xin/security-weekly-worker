@@ -1,0 +1,486 @@
+{
+  "weekId": "2026-W53",
+  "generatedAt": "2026-12-30T13:53:19.188Z",
+  "range": {
+    "from": "2026-12-28",
+    "to": "2027-01-03"
+  },
+  "mode": "live",
+  "totalEvents": 26,
+  "counts": {
+    "byRegion": {
+      "domestic": 6,
+      "foreign": 20
+    },
+    "byCategory": {
+      "vuln": 7,
+      "incident": 9,
+      "policy": 9,
+      "other": 1
+    }
+  },
+  "processing": {
+    "rawCount": 40,
+    "afterDedupe": 26,
+    "filteredByRelevance": 14,
+    "mergedByUrl": 0,
+    "mergedByTitle": 0,
+    "mergedByCve": 0
+  },
+  "events": [
+    {
+      "id": "url:e1740942a9f37bcb",
+      "title": "自然网站恢复上线",
+      "source": "Solidot 奇客（科技资讯，含安全报道）",
+      "sourceId": "solidot",
+      "url": "https://www.solidot.org/story?sid=86298",
+      "publishedAt": "2026-12-30T10:10:56.000Z",
+      "category": "other",
+      "region": "domestic",
+      "summary": "期刊出版商施普林格·自然(Springer Nature)旗下平台 nature.com 和 Springer Nature Link 在下线超过五天之后恢复了上线。随着最后检查工作的完成，平台其他功能也将陆续恢复。此外，其科研论文的出版将于本周恢复；有关新提交的稿件，将在未来几天提供情况更新。其网络安全团队仍在外部专家的支持下继续调查此次事件。这次网络安全事件发生后，施普林格·自然采取了预防性措施，暂时关闭了相关系统和平台，以保护数据和科研信息安全。目前，没有证据表明科研记录受到了影响。",
+      "cveIds": [],
+      "tags": [
+        "news",
+        "cn"
+      ]
+    },
+    {
+      "id": "url:e5740f8e4fbd9f7f",
+      "title": "glibc 发现有 26 年历史的无密码本地 root 提权漏洞",
+      "source": "Solidot 奇客（科技资讯，含安全报道）",
+      "sourceId": "solidot",
+      "url": "https://www.solidot.org/story?sid=86294",
+      "publishedAt": "2026-12-30T07:00:55.000Z",
+      "category": "policy",
+      "region": "domestic",
+      "summary": "广泛使用的 GNU libc 库（glibc）被发现了一个有 26 年历史的、无需密码就能在本地获得 root 权限的漏洞。 问题的根源是 glibc 对环境变量 OUTPUT_CHARSET 的处理不当，组合其它缺陷，攻击者很容易就能获得 root 权限。使用 glibc 的发行版 Debian、Ubuntu、RHEL、Fedora、Amazon Linux、SUSE 和 Arch 基本都受到影响，安全补丁已在本月初释出。",
+      "cveIds": [],
+      "tags": [
+        "news",
+        "cn"
+      ]
+    },
+    {
+      "id": "url:59d95413b041a637",
+      "title": "Happy 17th Birthday to KrebsOnSecurity.com",
+      "source": "Krebs on Security",
+      "sourceId": "krebsonsecurity",
+      "url": "https://krebsonsecurity.com/2026/12/happy-17th-birthday-to-krebsonsecurity-com",
+      "publishedAt": "2026-12-29T23:17:21.000Z",
+      "category": "incident",
+      "region": "foreign",
+      "summary": "KrebsOnSecurity celebrates its 17th anniversary today! Congratulations on making it through a rather tumultuous year that ceaselessly tested us on nearly everything we've learned about security. Despite featuring far fewer stories than ever before, somehow this blog attracted a record number of eyeballs in 2026. So thank you for your readership -- long-timers, newcomers and drive-by critics alike.",
+      "cveIds": [],
+      "tags": [
+        "news",
+        "Other"
+      ],
+      "translationStatus": "untranslated"
+    },
+    {
+      "id": "url:ea74176dbdfa403e",
+      "title": "Google 称其 Gemini 4 Hydrogen 和 Carbon 代码被盗",
+      "source": "Solidot 奇客（科技资讯，含安全报道）",
+      "sourceId": "solidot",
+      "url": "https://www.solidot.org/story?sid=86291",
+      "publishedAt": "2026-12-29T15:02:49.000Z",
+      "category": "vuln",
+      "region": "domestic",
+      "summary": "Google 官方博客称，12 月 24-25 日该公司一个托管 Gemini 模型的独立云测试环境遭到入侵，攻击者利用涉及一个员工凭证的漏洞拷贝了 Gemini 4 Hydrogen 和 Gemini 4 Carbon 模型代码的副本。Google 已经切断了攻击者的访问，目前没有迹象表明模型遭到篡改、有内部人员参与，或客户数据、用户数据及训练数据被未经授权访问，也没有发现任何证据表明攻击者接触过其它模型，包括尚未发布的下一代模型产品。Google 正与执法部门合作对此次事件展开调查，查明攻击者身份。",
+      "cveIds": [],
+      "tags": [
+        "news",
+        "cn"
+      ]
+    },
+    {
+      "id": "url:d776381bf36161a0",
+      "title": "拒绝退休的 NetBSD",
+      "source": "Solidot 奇客（科技资讯，含安全报道）",
+      "sourceId": "solidot",
+      "url": "https://www.solidot.org/story?sid=86288",
+      "publishedAt": "2026-12-29T12:53:21.000Z",
+      "category": "vuln",
+      "region": "domestic",
+      "summary": "NetBSD 项目在上个月释出了一个更新，修复了 Raspberry Pi 上 USB 设备不稳定问题，修复了 1990 年发布的计算机 Atari TT030 无法启动的问题，以及改进了 2000 年代中期发布的 Sun 工作站温度传感器和风扇支持。NetBSD 发布工程师显然对现代计算机有着宽泛的定义。NetBSD 项目源自 1993 年四名程序员对于 386BSD 非官方补丁质量的不满以及难以将补丁合并进上游，他们因此开发了自己的版本，将架构独立性作为优先目标，NetBSD 0.8 于当年 4 月 20 日发布。可移植性（Portability）远不止是让编译器能接受源代码那么简单。不同的处理器采用不同的字节排列顺序，以不同的方式处理内存，通过不同的接口与外围设备通信。NetBSD 对内核进行合理的组织，使文件系统、网络等通用服务代码能在不同平台之间共享，而与具体架构相关的部分负责处理计算机自身的特殊性。NetBSD 宽松的授权让它对需要在其产品底层使用系统软件的制造商极具吸引力。",
+      "cveIds": [],
+      "tags": [
+        "news",
+        "cn"
+      ]
+    },
+    {
+      "id": "url:965cc47e59f4727d",
+      "title": "On the AI Cryptography “Crisis”",
+      "source": "Schneier on Security",
+      "sourceId": "schneier",
+      "url": "https://www.schneier.com/blog/archives/2026/12/on-the-ai-cryptography-crisis.html",
+      "publishedAt": "2026-12-29T12:04:28.000Z",
+      "category": "policy",
+      "region": "foreign",
+      "summary": "I am not very worried about AIs &#8220;breaking&#8221; the cryptographic systems in current use. Yes, AIs are going to find all sorts of theoretical results, and maybe even some practical results&#8230;but conventional software security is so much worse. Peter Gutmann wrote a nice essay about this: Let&#8217;s go back in time a bit.",
+      "cveIds": [],
+      "tags": [
+        "opinion",
+        "policy"
+      ],
+      "translationStatus": "untranslated"
+    },
+    {
+      "id": "url:ce7629f0133fbae9",
+      "title": "Anthropic 声称将删除从用户机器上收集的“欺诈检测”信息",
+      "source": "Solidot 奇客（科技资讯，含安全报道）",
+      "sourceId": "solidot",
+      "url": "https://www.solidot.org/story?sid=86281",
+      "publishedAt": "2026-12-29T05:37:33.000Z",
+      "category": "policy",
+      "region": "domestic",
+      "summary": "Anthropic 的客户端 Claude Desktop 被发现包含了一个加密模块 Umber Finch，会收集大量用户系统信息，包括地理位置与语言设置、设备唯一标识符、计算机硬件信息、网络及代理配置、用户活动记录、Windows 系统与安全状态、虚拟机及云服务器环境等。Anthropic 工程师 Addy Osmani 之后证实，该设备检测模块是为了识别账号农场等违反公司政策的行为，目前已被停用。Anthropic 官方网站对此做出了进一步说明，它已经释出了更新移除了 Umber Finch 模块。Anthropic 表示它于 2026 年 12 月 15 日至 27 日期间对不到十分之一的 Free、Pro、Max 和 Ultra 用户进行了欺诈检测测试，该测试未涉及 Team 或 Enterprise 用户，它将删除在这次测试中收集的数据，用户无需采取任何行动——除了在极少情况下，根据隐私政策，法律要求必须保留的数据。",
+      "cveIds": [],
+      "tags": [
+        "news",
+        "cn"
+      ]
+    },
+    {
+      "id": "url:cf762b83817c5ba8",
+      "title": "OpenSSH 10.7 释出",
+      "source": "Solidot 奇客（科技资讯，含安全报道）",
+      "sourceId": "solidot",
+      "url": "https://www.solidot.org/story?sid=86280",
+      "publishedAt": "2026-12-28T15:54:00.000Z",
+      "category": "vuln",
+      "region": "domestic",
+      "summary": "OpenSSH 10.7 释出。开发者表示在 AI 辅助 bug 发现时代将增加发布频率，让用户更快获得安全更新。开发者还表示欢迎报告 AI 发现的 bug——尤其是 bug 经过人工筛选、分析和测试用例验证，甚至还附带有修复建议。基于椭圆曲线加密标准 ECC P-256 最近报告存在弱点，OpenSSH 在生成新密钥时默认类型改为 NIST P-384，并新增了对后量子复合签名 ML-DSA-87 / ECDSA NIST 等的支持。",
+      "cveIds": [],
+      "tags": [
+        "news",
+        "cn"
+      ]
+    },
+    {
+      "id": "url:1fd4eaab7a540ba9",
+      "title": "Backdoor in Debian Linux",
+      "source": "Schneier on Security",
+      "sourceId": "schneier",
+      "url": "https://www.schneier.com/blog/archives/2026/12/backdoor-in-debian-linux.html",
+      "publishedAt": "2026-12-28T12:03:41.000Z",
+      "category": "incident",
+      "region": "foreign",
+      "summary": "Google just discovered a backdoor in Debian Linux: During an audit of Debian packages, we discovered a backdoor in anacron affecting versions 2.3-46 through 2.3-53. This backdoor allows an attacker to run a 4KB payload matching a specific sha256 hash as root. The specific payload is unknown, but presumably is a stager that runs additional code.",
+      "cveIds": [],
+      "tags": [
+        "opinion",
+        "policy"
+      ],
+      "translationStatus": "untranslated"
+    },
+    {
+      "id": "url:20b0c9237d1ed562",
+      "title": "Friday Squid Blogging: El Nino Bringing More Jumbo Squid to California",
+      "source": "Schneier on Security",
+      "sourceId": "schneier",
+      "url": "https://www.schneier.com/blog/archives/2026/12/friday-squid-blogging-el-nino-bringing-more-jumbo-squid-to-california.html",
+      "publishedAt": "2026-12-25T22:01:41.000Z",
+      "category": "policy",
+      "region": "foreign",
+      "summary": "Scientists are warning that this season&#8217;s El Nino will result in more jumbo squid off the Calfornia coast.",
+      "cveIds": [],
+      "tags": [
+        "opinion",
+        "policy"
+      ],
+      "translationStatus": "untranslated"
+    },
+    {
+      "id": "url:887f4b09fe265f1b",
+      "title": "Anthropic’s 222 Cryptography Research Results",
+      "source": "Schneier on Security",
+      "sourceId": "schneier",
+      "url": "https://www.schneier.com/blog/archives/2026/12/anthropics-222-cryptography-research-results.html",
+      "publishedAt": "2026-12-24T12:07:46.000Z",
+      "category": "policy",
+      "region": "foreign",
+      "summary": "Without fanfare or explanation, Anthropic created a Github repository with 222 cryptography research papers. Initial perusals aren&#8217;t very positive: Takeaway: AI-assisted theorem proving is genuinely useful for formalizing well-scoped mathematics, and some of the pure-math and complexity notes in this repository check out cleanly. What breaks down here is the gap between volume-driven headlines and engineering reality.",
+      "cveIds": [],
+      "tags": [
+        "opinion",
+        "policy"
+      ],
+      "translationStatus": "untranslated"
+    },
+    {
+      "id": "url:8ede14f93b43b174",
+      "title": "Anthropic’s Offer to Fund Biology Research",
+      "source": "Schneier on Security",
+      "sourceId": "schneier",
+      "url": "https://www.schneier.com/blog/archives/2026/12/anthropics-offer-to-fund-biology-research.html",
+      "publishedAt": "2026-12-23T12:01:00.000Z",
+      "category": "vuln",
+      "region": "foreign",
+      "summary": "This essay was written with Barath Raghavan, and originally appeared in The Guardian . AI is coming for biology. Last week, Anthropic announced new possible breakthroughs in biology research, ones that might have been under our noses all along. By trawling through decades of research papers, genomic databases and other public sources, their AI models found hints of surprising new biological concepts, mechanisms and technologies to go with them.",
+      "cveIds": [],
+      "tags": [
+        "opinion",
+        "policy"
+      ],
+      "translationStatus": "untranslated"
+    },
+    {
+      "id": "url:6003b50870c207d9",
+      "title": "Alleged ShinyHunters Members Indicted as Murder-for-Hire Details Emerge",
+      "source": "Krebs on Security",
+      "sourceId": "krebsonsecurity",
+      "url": "https://krebsonsecurity.com/2026/12/alleged-shinyhunters-members-indicted-as-murder-for-hire-details-emerge",
+      "publishedAt": "2026-12-21T23:05:56.000Z",
+      "category": "incident",
+      "region": "foreign",
+      "summary": "The Department of Justice (DOJ) today unsealed an indictment against two French nationals wanted for alleged involvement with ShinyHunters, a prolific data theft and cyber extortion group. Meanwhile, the alleged leader of the cybercrime gang faced murder-for-hire charges in a Netherlands court today, where he was accused of plotting to kill one of the French suspects and a security researcher at Google.",
+      "cveIds": [],
+      "tags": [
+        "news",
+        "A Little Sunshine",
+        "Data Breaches",
+        "Ne'er-Do-Well News"
+      ],
+      "translationStatus": "untranslated"
+    },
+    {
+      "id": "url:28d90c2d23ef3567",
+      "title": "Meta Spies on Muse Conversations",
+      "source": "Schneier on Security",
+      "sourceId": "schneier",
+      "url": "https://www.schneier.com/blog/archives/2026/12/meta-spies-on-muse-conversations.html",
+      "publishedAt": "2026-12-21T12:02:10.000Z",
+      "category": "policy",
+      "region": "foreign",
+      "summary": "Of course Meta is spying on your conversations with its AI models&#8212;how could they resist? Now they&#8217;ve made it official, with something called &#8220; interests &#8220;: We are introducing Interests, an optional new connector that enables Muse to share your interests with Meta&#8217;s other apps, including Instagram and Facebook. This will help personalize your experience and show you better content, including more relevant ads and shopping recommendations.",
+      "cveIds": [],
+      "tags": [
+        "opinion",
+        "policy"
+      ],
+      "translationStatus": "untranslated"
+    },
+    {
+      "id": "url:e81b1c4b7a95ab81",
+      "title": "Friday Squid Blogging: Two Hours of Squid",
+      "source": "Schneier on Security",
+      "sourceId": "schneier",
+      "url": "https://www.schneier.com/blog/archives/2026/12/friday-squid-blogging-two-hours-of-squid.html",
+      "publishedAt": "2026-12-18T22:03:46.000Z",
+      "category": "policy",
+      "region": "foreign",
+      "summary": "The Monterey Bay Aquarium has a two-hour video from their squid tank. Perfect background video for whatever you&#8217;re doing. One comment: &#8220;42:59 Slight traffic accident results in ink explosion and zoomies.&#8221; As usual, you can also use this squid post to talk about the security stories in the news that I haven&#8217;t covered. Blog moderation policy.",
+      "cveIds": [],
+      "tags": [
+        "opinion",
+        "policy"
+      ],
+      "translationStatus": "untranslated"
+    },
+    {
+      "id": "url:696772c35395c412",
+      "title": "AI Used to Recover Shredded Documents",
+      "source": "Schneier on Security",
+      "sourceId": "schneier",
+      "url": "https://www.schneier.com/blog/archives/2026/12/ai-used-to-recover-shredded-documents.html",
+      "publishedAt": "2026-12-18T12:01:55.000Z",
+      "category": "policy",
+      "region": "foreign",
+      "summary": "This technology isn&#8217;t new, but now it&#8217;s commonly available : 6.3 astra can reconstruct shredded documents given just an overhead scan of the shreds. i shredded four documents with a cross cut (secure) shredder. they were recovered perfectly in just 20 minutes. it had no prior context on the documents, or even how many! The way I know this is done is that all the documents are put in a large clear-sided box and blown around, while a strobe-light camera takes photos.",
+      "cveIds": [],
+      "tags": [
+        "opinion",
+        "policy"
+      ],
+      "translationStatus": "untranslated"
+    },
+    {
+      "id": "url:6593664ef817cbe5",
+      "title": "New Cryptanalytic Results Against ECC",
+      "source": "Schneier on Security",
+      "sourceId": "schneier",
+      "url": "https://www.schneier.com/blog/archives/2026/12/new-cryptanalytic-results-against-ecc.html",
+      "publishedAt": "2026-12-17T12:06:30.000Z",
+      "category": "policy",
+      "region": "foreign",
+      "summary": "Eike Kiltz, a human cryptographer, just published a new cryptanalytic result against ECC. He improved on another cryptanalytic result , published by Kaiya Zhang, another human cryptographer, just a day earlier. Thomas Ptacek&#8217;s comments : If this holds this is a huge result.",
+      "cveIds": [],
+      "tags": [
+        "opinion",
+        "policy"
+      ],
+      "translationStatus": "untranslated"
+    },
+    {
+      "id": "url:8b8a75692228d636",
+      "title": "Hacking the Law",
+      "source": "Schneier on Security",
+      "sourceId": "schneier",
+      "url": "https://www.schneier.com/blog/archives/2026/12/hacking-the-law.html",
+      "publishedAt": "2026-12-16T12:02:57.000Z",
+      "category": "incident",
+      "region": "foreign",
+      "summary": "In 2021 I first wrote about AIs finding loopholes&#8212;vulnerabilities and exploits&#8212;in the tax code, and in law in general. Someone just compiled a LEAN proof to find loopholes in the US tax code, and then in the tax law of 202 countries. This is all early days for this sort of thing, but really interesting. Don&#8217;t think of it as AIs automatically finding tax loopholes and filing returns.",
+      "cveIds": [],
+      "tags": [
+        "opinion",
+        "policy"
+      ],
+      "translationStatus": "untranslated"
+    },
+    {
+      "id": "url:2e9ccd17ce7479bd",
+      "title": "AI Attack Tools are Making Margin Calls on Tech Debt",
+      "source": "Krebs on Security",
+      "sourceId": "krebsonsecurity",
+      "url": "https://krebsonsecurity.com/2026/12/ai-attack-tools-are-making-margin-calls-on-tech-debt",
+      "publishedAt": "2026-12-16T03:00:29.000Z",
+      "category": "incident",
+      "region": "foreign",
+      "summary": "The recent proliferation of easy to use AI-based cyberattack platforms has unleashed a torrent of data breaches and tech outages across corporate America and the U.S. government in recent weeks. Security experts warn these attack platforms help to streamline and speed up intrusions, and that cybercriminals are finding rampant success with them not by exploiting novel \"zero-day\" vulnerabilities but by rapidly pinpointing where organizations have buried their infosec skeletons.",
+      "cveIds": [],
+      "tags": [
+        "news",
+        "A Little Sunshine",
+        "Latest Warnings",
+        "The Coming Storm"
+      ],
+      "translationStatus": "untranslated"
+    },
+    {
+      "id": "url:c09c2b8e87c3fa62",
+      "title": "Sanctioned Exchange Cryptomus Rebrands, Embraces Botnet Model",
+      "source": "Krebs on Security",
+      "sourceId": "krebsonsecurity",
+      "url": "https://krebsonsecurity.com/2026/12/sanctioned-exchange-cryptomus-rebrands-embraces-botnet-model",
+      "publishedAt": "2026-12-11T13:07:34.000Z",
+      "category": "incident",
+      "region": "foreign",
+      "summary": "Cryptomus, a cybercrime-friendly cryptocurrency exchange recently sanctioned by the United Kingdom for processing billions of dollars in transactions benefiting Russian banks, is now undertaking its fifth reincarnation. In the weeks since the U.K. sanctions, Cryptomus -- currently transitioning to a new brand name \"Enigmoss\" -- has adopted a botnet-like infrastructure that can rapidly swap in a new customer-facing storefront and brand if the exchange's domains are seized or sanctioned.",
+      "cveIds": [],
+      "tags": [
+        "news",
+        "A Little Sunshine",
+        "Breadcrumbs",
+        "Latest Warnings"
+      ],
+      "translationStatus": "untranslated"
+    },
+    {
+      "id": "url:a1299e3bd1ca1480",
+      "title": "Microsoft Patches 1,300+ Flaws, Warns of Exchange Zero-Day",
+      "source": "Krebs on Security",
+      "sourceId": "krebsonsecurity",
+      "url": "https://krebsonsecurity.com/2026/12/microsoft-patches-1300-flaws-warns-of-exchange-zero-day",
+      "publishedAt": "2026-12-09T00:42:14.000Z",
+      "category": "vuln",
+      "region": "foreign",
+      "summary": "Microsoft today released updates to plug more than 1,300 security holes in Windows and related software, the second-largest Patch Tuesday ever for Redmond. The software giant also warned that attackers are exploiting a critical, as-yet unpatched bug in Outlook Web Access to read or send email from vulnerable Exchange Server mailboxes.",
+      "cveIds": [],
+      "tags": [
+        "news",
+        "Latest Warnings",
+        "The Coming Storm",
+        "Time to Patch"
+      ],
+      "translationStatus": "untranslated"
+    },
+    {
+      "id": "url:606541ed4c83ab99",
+      "title": "Lawmakers Probe Data Security at ID Verification Firms",
+      "source": "Krebs on Security",
+      "sourceId": "krebsonsecurity",
+      "url": "https://krebsonsecurity.com/2026/12/lawmakers-probe-data-security-at-id-verification-firms",
+      "publishedAt": "2026-12-02T15:17:48.000Z",
+      "category": "incident",
+      "region": "foreign",
+      "summary": "Lawmakers in the House and Senate are investigating the data security and privacy practices of leading ID verification companies, following the recent data breach at IDScan.net that exposed digital scans of more than 153 million drivers licenses from people in the United States and Canada.",
+      "cveIds": [],
+      "tags": [
+        "news",
+        "A Little Sunshine",
+        "Data Breaches",
+        "The Coming Storm"
+      ],
+      "translationStatus": "untranslated"
+    },
+    {
+      "id": "url:503d41993e4ed408",
+      "title": "CTO of &#8216;RansomwareHelp&#8217; Indicted for Wire Fraud",
+      "source": "Krebs on Security",
+      "sourceId": "krebsonsecurity",
+      "url": "https://krebsonsecurity.com/2026/11/cto-of-ransomwarehelp-indicted-for-wire-fraud",
+      "publishedAt": "2026-11-21T00:36:39.000Z",
+      "category": "incident",
+      "region": "foreign",
+      "summary": "The chief technology officer and co-founder of ransomwarehelp.com, a six year old Florida business that claimed to use \"advanced cryptographic tools\" to restore data locked by ransomware, has been charged with wire fraud after an FBI sting operation found the company was simply paying the attackers for a decryption key and charging victims a markup for work that was never performed.",
+      "cveIds": [],
+      "tags": [
+        "news",
+        "A Little Sunshine",
+        "Ne'er-Do-Well News",
+        "Ransomware"
+      ],
+      "translationStatus": "untranslated"
+    },
+    {
+      "id": "url:5439cdf490e534e3",
+      "title": "Attackers Used Optimizely to A/B Test Malware on Top Websites",
+      "source": "Krebs on Security",
+      "sourceId": "krebsonsecurity",
+      "url": "https://krebsonsecurity.com/2026/11/attackers-used-optimizely-to-a-b-test-malware-on-top-websites",
+      "publishedAt": "2026-11-18T02:52:04.000Z",
+      "category": "vuln",
+      "region": "foreign",
+      "summary": "At least 178 top web destinations unwittingly served a variety of malware exploits against visitors over the past 24 hours thanks to a security vulnerability involving Optimizely, a company that helps websites customize user experiences and test out new features.",
+      "cveIds": [],
+      "tags": [
+        "news",
+        "A Little Sunshine",
+        "Data Breaches",
+        "Security Tools"
+      ],
+      "translationStatus": "untranslated"
+    },
+    {
+      "id": "url:d69e873ffa3675e4",
+      "title": "Who Runs the Ransomware Group Qilin?",
+      "source": "Krebs on Security",
+      "sourceId": "krebsonsecurity",
+      "url": "https://krebsonsecurity.com/2026/11/who-runs-the-ransomware-group-qilin",
+      "publishedAt": "2026-11-11T18:06:01.000Z",
+      "category": "incident",
+      "region": "foreign",
+      "summary": "The cybercrime group Qilin has emerged as the world's most active ransomware affiliate program, claiming at least 365 victim organizations in the past three months alone. But even top Russian hackers make operational security mistakes, and the administrator of Qilin has made a few key missteps over the last decade that all point to a 36-year-old man living in St. Petersburg, Russia.",
+      "cveIds": [],
+      "tags": [
+        "news",
+        "A Little Sunshine",
+        "Breadcrumbs",
+        "Ne'er-Do-Well News"
+      ],
+      "translationStatus": "untranslated"
+    },
+    {
+      "id": "url:c035df95feb35ea7",
+      "title": "Microsoft Fixes Nearly 1,100 Security Vulnerabilities",
+      "source": "Krebs on Security",
+      "sourceId": "krebsonsecurity",
+      "url": "https://krebsonsecurity.com/2026/11/microsoft-fixes-nearly-1100-security-vulnerabilities",
+      "publishedAt": "2026-11-10T21:55:03.000Z",
+      "category": "vuln",
+      "region": "foreign",
+      "summary": "Microsoft did another four-digit patch drop today, releasing updates to fix almost 1,100 security vulnerabilities in its Windows operating systems and supported software. This month's Patch Tuesday addresses 63 critical flaws -- including a zero-day in Microsoft Outlook -- and comes amid important security updates from other software makers, including Adobe, Apple, Google and Mozilla.",
+      "cveIds": [],
+      "tags": [
+        "news",
+        "Latest Warnings",
+        "Security Tools",
+        "Time to Patch"
+      ],
+      "translationStatus": "untranslated"
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "sourceId": "cisa-alerts",
+  "sourceName": "CISA Alerts (US)",
+  "sourceUrl": "https://www.cisa.gov/cybersecurity-advisories/all.xml",
+  "fetchedAt": "2026-12-30T13:53:19.188Z",
+  "itemCount": 0,
+  "items": [],
+  "error": "HTTP 403"
+}
