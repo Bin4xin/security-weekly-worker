@@ -1,6 +1,7 @@
 import { PDFDocument, PDFFont, PDFPage, StandardFonts, rgb } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
-import { SUMMARY_LIMITS, truncateSummary } from "./text";
+import { DEFAULT_PDF_LAYOUT, type PdfColor, type PdfLayout } from "./pdf-layout";
+import { truncateSummary } from "./text";
 import type { WeeklyReport } from "./types";
 
 /**
@@ -26,6 +27,7 @@ export const FONT_R2_KEY = "fonts/cjk.ttf";
 export interface PdfOptions {
   fontBytes?: Uint8Array | ArrayBuffer | null;
   fontName?: string;
+  layout?: PdfLayout;
 }
 
 interface Ctx {
@@ -38,11 +40,8 @@ interface Ctx {
   height: number;
   margin: number;
   unicodeSafe: boolean;
+  layout: PdfLayout;
 }
-
-const A4: [number, number] = [595.28, 841.89];
-const FOOTER_RESERVE = 40; // 页脚（页码）预留空间
-const PDF_SUMMARY_SIZE = 9;
 
 function sanitize(text: string, unicodeSafe: boolean): string {
   if (unicodeSafe) return text;
@@ -51,8 +50,8 @@ function sanitize(text: string, unicodeSafe: boolean): string {
 }
 
 function ensureSpace(ctx: Ctx, needed: number): void {
-  if (ctx.y - needed < ctx.margin + FOOTER_RESERVE) {
-    ctx.page = ctx.doc.addPage(A4);
+  if (ctx.y - needed < ctx.margin + ctx.layout.page.footerReserve) {
+    ctx.page = ctx.doc.addPage([ctx.width, ctx.height]);
     ctx.y = ctx.height - ctx.margin;
   }
 }
@@ -89,13 +88,18 @@ export function fitSummaryToWidth(
   text: string,
   font: PDFFont,
   maxWidth: number,
-  maxLines = SUMMARY_LIMITS.pdfLines,
+  layout: PdfLayout = DEFAULT_PDF_LAYOUT,
 ): string {
-  if (wrapText(text, font, PDF_SUMMARY_SIZE, maxWidth).length <= maxLines) return text;
+  if (wrapText(text, font, layout.typography.summary, maxWidth).length <= layout.summaryMaxLines) {
+    return text;
+  }
 
   for (let limit = Array.from(text).length - 1; limit > 0; limit--) {
     const candidate = truncateSummary(text, limit);
-    if (wrapText(candidate, font, PDF_SUMMARY_SIZE, maxWidth).length <= maxLines) {
+    if (
+      wrapText(candidate, font, layout.typography.summary, maxWidth).length <=
+      layout.summaryMaxLines
+    ) {
       return candidate;
     }
   }
@@ -113,11 +117,11 @@ function drawText(
     lineGap?: number;
   } = {},
 ): void {
-  const size = opts.size ?? 10;
+  const size = opts.size ?? ctx.layout.typography.body;
   const font = opts.bold ? ctx.bold : ctx.font;
   const indent = opts.indent ?? 0;
-  const color = opts.color ?? [0.1, 0.1, 0.1];
-  const gap = opts.lineGap ?? 1.55;
+  const color = opts.color ?? ctx.layout.colors.body;
+  const gap = opts.lineGap ?? ctx.layout.lineGap.body;
   const maxWidth = ctx.width - ctx.margin * 2 - indent;
   const safe = sanitize(text, ctx.unicodeSafe);
   let lines: string[];
@@ -150,21 +154,22 @@ function drawText(
 }
 
 /** 水平分隔线 */
-function drawRule(ctx: Ctx, color: [number, number, number] = [0.75, 0.75, 0.75]): void {
+function drawRule(ctx: Ctx, color: PdfColor = ctx.layout.colors.rule): void {
   ensureSpace(ctx, 12);
   ctx.page.drawLine({
     start: { x: ctx.margin, y: ctx.y },
     end: { x: ctx.width - ctx.margin, y: ctx.y },
-    thickness: 0.7,
+    thickness: ctx.layout.spacing.ruleThickness,
     color: rgb(color[0], color[1], color[2]),
   });
-  ctx.y -= 14;
+  ctx.y -= ctx.layout.spacing.ruleAfter;
 }
 
 export async function generateWeeklyPdf(
   report: WeeklyReport,
   opts: PdfOptions = {},
 ): Promise<Uint8Array> {
+  const layout = opts.layout ?? DEFAULT_PDF_LAYOUT;
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
   doc.setTitle(`Security Weekly ${report.weekId}`);
@@ -194,51 +199,55 @@ export async function generateWeeklyPdf(
     bold = await doc.embedFont(StandardFonts.HelveticaBold);
   }
 
-  const page = doc.addPage(A4);
+  const page = doc.addPage([layout.page.width, layout.page.height]);
   const ctx: Ctx = {
     doc,
     page,
     font,
     bold,
-    y: A4[1] - 56,
-    width: A4[0],
-    height: A4[1],
-    margin: 54,
+    y: layout.page.height - layout.page.top,
+    width: layout.page.width,
+    height: layout.page.height,
+    margin: layout.page.margin,
     unicodeSafe,
+    layout,
   };
 
   // ---- 标题区 ----
-  drawText(ctx, `网络安全事件周报`, { size: 20, bold: true });
+  drawText(ctx, `网络安全事件周报`, { size: layout.typography.title, bold: true });
   drawText(ctx, `${report.weekId} · 报告周期 ${report.range.from} ~ ${report.range.to} (UTC)`, {
-    size: 12,
-    color: [0.25, 0.25, 0.25],
+    size: layout.typography.subtitle,
+    color: layout.colors.subtitle,
   });
-  ctx.y -= 2;
-  drawRule(ctx, [0.35, 0.35, 0.35]);
+  ctx.y -= layout.spacing.titleAfter;
+  drawRule(ctx, layout.colors.strongRule);
 
-  drawText(ctx, `生成时间：${report.generatedAt}（UTC）`, { size: 9, color: [0.3, 0.3, 0.3] });
+  drawText(ctx, `生成时间：${report.generatedAt}（UTC）`, {
+    size: layout.typography.metadata,
+    color: layout.colors.metadata,
+  });
   drawText(
     ctx,
     `数据模式：${report.mode === "fixture" ? "本地 fixture 样本（链接为占位地址，不可访问）" : "真实源抓取"}`,
-    { size: 9, color: [0.3, 0.3, 0.3] },
+    { size: layout.typography.metadata, color: layout.colors.metadata },
   );
   drawText(
     ctx,
     `事件总数：${report.totalEvents}（国内 ${report.counts.byRegion.domestic} / 国外 ${report.counts.byRegion.foreign}）`,
-    { size: 10 },
+    { size: layout.typography.body },
   );
   drawText(
     ctx,
     `分类统计：漏洞 ${report.counts.byCategory.vuln} · 事件 ${report.counts.byCategory.incident} · 政策 ${report.counts.byCategory.policy} · 其他 ${report.counts.byCategory.other}`,
-    { size: 10 },
+    { size: layout.typography.body },
   );
   if (!unicodeSafe) {
     drawText(ctx, "[!] 未加载 CJK 字体，中文显示为 ?。上传字体到 R2 fonts/cjk.ttf 可修复。", {
-      size: 9,
-      color: [0.7, 0.1, 0.1],
+      size: layout.typography.metadata,
+      color: layout.colors.warning,
     });
   }
-  ctx.y -= 6;
+  ctx.y -= layout.spacing.statsBeforeRule;
   drawRule(ctx);
 
   const CATEGORY_LABEL = {
@@ -252,13 +261,17 @@ export async function generateWeeklyPdf(
   for (const region of ["domestic", "foreign"] as const) {
     const regionEvents = report.events.filter((e) => e.region === region);
     drawText(ctx, region === "domestic" ? "一、国内" : "二、国外", {
-      size: 14,
+      size: layout.typography.regionTitle,
       bold: true,
     });
-    ctx.y -= 2;
+    ctx.y -= layout.spacing.regionTitleAfter;
     if (regionEvents.length === 0) {
-      drawText(ctx, "（本周无条目）", { size: 10, indent: 12, color: [0.4, 0.4, 0.4] });
-      ctx.y -= 6;
+      drawText(ctx, "（本周无条目）", {
+        size: layout.typography.body,
+        indent: layout.indent.emptyRegion,
+        color: layout.colors.empty,
+      });
+      ctx.y -= layout.spacing.emptyRegionAfter;
       continue;
     }
     let i = 1;
@@ -266,39 +279,63 @@ export async function generateWeeklyPdf(
       const date = e.publishedAt ? e.publishedAt.slice(0, 10) : "日期未知";
       const cve = e.cveIds.length ? ` [${e.cveIds.join(", ")}]` : "";
       drawText(ctx, `${i}.【${CATEGORY_LABEL[e.category]}】${e.title}${cve}`, {
-        size: 11,
+        size: layout.typography.eventTitle,
         bold: true,
-        indent: 4,
-        lineGap: 1.45,
+        indent: layout.indent.eventTitle,
+        lineGap: layout.lineGap.eventTitle,
       });
       drawText(ctx, `来源：${e.source} · 发布：${date}`, {
-        size: 9,
-        indent: 18,
-        color: [0.35, 0.35, 0.35],
+        size: layout.typography.source,
+        indent: layout.indent.eventDetails,
+        color: layout.colors.muted,
       });
+      if (e.translationStatus) {
+        const status =
+          e.translationStatus === "translated"
+            ? "标题和摘要首句已翻译"
+            : e.translationStatus === "failed"
+              ? "翻译失败，保留原文"
+              : "未翻译，保留原文";
+        const original =
+          e.originalTitle && e.originalTitle !== e.title
+            ? `；原文标题：${e.originalTitle}`
+            : "";
+        drawText(ctx, `翻译状态：${status}${original}`, {
+          size: layout.typography.source,
+          indent: layout.indent.eventDetails,
+          color: layout.colors.muted,
+        });
+      }
       if (e.summary) {
         const summaryLabel = "摘要：";
         const summaryWidth =
           ctx.width -
           ctx.margin * 2 -
-          18 -
-          font.widthOfTextAtSize(sanitize(summaryLabel, unicodeSafe), PDF_SUMMARY_SIZE);
-        const summary = fitSummaryToWidth(e.summary, font, summaryWidth);
+          layout.indent.eventDetails -
+          font.widthOfTextAtSize(sanitize(summaryLabel, unicodeSafe), layout.typography.summary);
+        const summary = fitSummaryToWidth(e.summary, font, summaryWidth, layout);
         drawText(ctx, `${summaryLabel}${summary}`, {
-          size: PDF_SUMMARY_SIZE,
-          indent: 18,
-          lineGap: 1.45,
+          size: layout.typography.summary,
+          indent: layout.indent.eventDetails,
+          lineGap: layout.lineGap.summary,
         });
       }
-      drawText(ctx, `链接：${e.url}`, { size: 8, indent: 18, color: [0.2, 0.3, 0.6] });
-      ctx.y -= 7;
+      drawText(ctx, `链接：${e.url}`, {
+        size: layout.typography.link,
+        indent: layout.indent.eventDetails,
+        color: layout.colors.link,
+      });
+      ctx.y -= layout.spacing.eventAfter;
       i++;
     }
-    ctx.y -= 4;
+    ctx.y -= layout.spacing.regionAfter;
   }
 
   drawRule(ctx);
-  drawText(ctx, "版权声明：内容版权归各原站所有。", { size: 8, color: [0.4, 0.4, 0.4] });
+  drawText(ctx, "版权声明：内容版权归各原站所有。", {
+    size: layout.typography.footer,
+    color: layout.colors.copyright,
+  });
 
   // ---- 页码 ----
   const pages = doc.getPages();
@@ -306,14 +343,14 @@ export async function generateWeeklyPdf(
     const label = unicodeSafe
       ? `第 ${p + 1} 页 / 共 ${pages.length} 页`
       : `Page ${p + 1} / ${pages.length}`;
-    const size = 8;
+    const size = layout.typography.footer;
     const w = font.widthOfTextAtSize(sanitize(label, unicodeSafe), size);
     pages[p]!.drawText(sanitize(label, unicodeSafe), {
-      x: (A4[0] - w) / 2,
-      y: 26,
+      x: (layout.page.width - w) / 2,
+      y: layout.page.footerY,
       size,
       font,
-      color: rgb(0.45, 0.45, 0.45),
+      color: rgb(...layout.colors.footer),
     });
   }
 

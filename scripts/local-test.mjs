@@ -5,10 +5,10 @@
  *
  * 验证内容：
  * 1. RSS 2.0 / Atom 解析（fixtures/*.xml）
- * 2. 归一化、URL/标题/CVE 三级去重、分类
- * 3. 模板文件与内嵌模板一致性
- * 4. 周报 JSON + Markdown 生成（写入 out/）
- * 5. pdf-lib 生成 PDF（若 assets/font.ttf 存在则嵌入 CJK 字体）
+ * 2. 安全相关性过滤、URL/标题/CVE 三级去重、分类
+ * 3. 摘要边界、翻译回退/缓存与 PDF layout 配置
+ * 4. 模板文件与内嵌模板一致性
+ * 5. 周报 JSON + Markdown 生成与 pdf-lib PDF 渲染截图回归
  *
  * 说明：本脚本不触碰任何凭证。Artifacts / R2 的验证在 cf dev 与
  * scripts/verify-remote.sh 中完成。
@@ -21,11 +21,19 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
 
 const { parseFeed } = await import("../src/fetch.ts");
-const { normalizeAndDedupe } = await import("../src/normalize.ts");
+const {
+  normalizeAndDedupe,
+  extractCveIds,
+} = await import("../src/normalize.ts");
 const { buildReport, renderWeeklyMarkdown, reportJson, isoWeek } =
   await import("../src/report.ts");
 const { DEFAULT_WEEKLY_TEMPLATE } = await import("../src/template.ts");
 const { fitSummaryToWidth, generateWeeklyPdf } = await import("../src/pdf.ts");
+const { DEFAULT_PDF_LAYOUT } = await import("../src/pdf-layout.ts");
+const {
+  createHttpTranslationProvider,
+  translateEvents,
+} = await import("../src/translate.ts");
 const { SUMMARY_LIMITS, truncateSummary } = await import("../src/text.ts");
 const { fixtureDumps } = await import("../src/fixtures.ts");
 const { SOURCES } = await import("../src/sources.ts");
@@ -81,6 +89,70 @@ check(
   "国内/国外均有分布",
   events.some((e) => e.region === "domestic") && events.some((e) => e.region === "foreign"),
 );
+check("可信安全源保持原有内容", stats.filteredByRelevance === 0);
+const broadFeed = {
+  sourceId: "solidot",
+  sourceName: "Solidot",
+  sourceUrl: "https://fixture.invalid/solidot",
+  fetchedAt: now.toISOString(),
+  itemCount: 3,
+  items: [
+    {
+      title: "World's largest optical telescope completes first dome rotation",
+      url: "https://fixture.invalid/solidot/telescope",
+      summary: "The observatory completed a mechanical test.",
+    },
+    {
+      title: "Jet lag affects REM sleep duration",
+      url: "https://fixture.invalid/solidot/rem",
+      summary: "A new study measured sleep patterns.",
+    },
+    {
+      title: "Google Gemini 代码被盗",
+      url: "https://fixture.invalid/solidot/gemini",
+      summary: "攻击者窃取了相关源代码。",
+    },
+  ],
+};
+const filteredFeed = normalizeAndDedupe([broadFeed], SOURCES);
+check(
+  "综合源过滤望远镜与 REM 睡眠，保留 Gemini 代码被盗",
+  filteredFeed.stats.filteredByRelevance === 2 &&
+    filteredFeed.events.length === 1 &&
+    filteredFeed.events[0]?.title.includes("Gemini"),
+  `filtered=${filteredFeed.stats.filteredByRelevance}, events=${filteredFeed.events.length}`,
+);
+const customKeywordFeed = normalizeAndDedupe([broadFeed], SOURCES, {
+  securityKeywords: [/Gemini/i],
+  minimumSecurityMatches: 1,
+});
+check(
+  "安全关键词可通过配置覆盖",
+  customKeywordFeed.events.length === 1 &&
+    customKeywordFeed.events[0]?.title.includes("Gemini"),
+);
+const twoRuleThresholdFeed = normalizeAndDedupe([broadFeed], SOURCES, {
+  securityKeywords: [/Gemini/i, /被盗/i],
+  minimumSecurityMatches: 2,
+});
+check(
+  "安全关键词命中阈值可配置",
+  twoRuleThresholdFeed.events.length === 1 &&
+    twoRuleThresholdFeed.stats.filteredByRelevance === 2,
+);
+const trustedUnrelatedFeed = normalizeAndDedupe(
+  [{ ...broadFeed, sourceId: "cisa-alerts", items: broadFeed.items.slice(0, 1) }],
+  SOURCES,
+);
+check(
+  "可信来源白名单豁免关键词筛选",
+  trustedUnrelatedFeed.events.length === 1 &&
+    trustedUnrelatedFeed.stats.filteredByRelevance === 0,
+);
+check(
+  "CVE 提取接受小写标识并去重",
+  extractCveIds("cve-2026-12345 / CVE-2026-12345").join(",") === "CVE-2026-12345",
+);
 const fields = ["id", "title", "source", "url", "publishedAt", "category", "region", "summary", "cveIds", "tags"];
 check(
   "事件结构字段完整",
@@ -100,6 +172,104 @@ check(
   truncateSummary("A complete sentence. An unfinished second sentence", 28) ===
     "A complete sentence.",
 );
+const translationEvent = {
+  ...events.find((event) => event.region === "foreign"),
+  title: "Google Gemini source code stolen",
+  summary: "Attackers stole the source code. The company later disclosed the breach.",
+  url: "https://fixture.invalid/security/gemini-stolen",
+};
+const translationCalls = [];
+const translationCacheValues = new Map();
+const mockProvider = {
+  cacheKey: "mock-translation-v1",
+  async translate(text) {
+    translationCalls.push(text);
+    return `译文：${text}`;
+  },
+};
+const mockCache = {
+  async get(key) {
+    return translationCacheValues.get(key) ?? null;
+  },
+  async put(key, value) {
+    translationCacheValues.set(key, value);
+  },
+};
+const translatedDuplicates = await translateEvents(
+  [translationEvent, { ...translationEvent }],
+  { provider: mockProvider, cache: mockCache },
+);
+check(
+  "注入翻译器翻译标题与摘要首句并保留原文",
+  translatedDuplicates.stats.translated === 2 &&
+    translationCalls.length === 2 &&
+    translatedDuplicates.events[0]?.translationStatus === "translated" &&
+    translatedDuplicates.events[0]?.originalTitle === translationEvent.title &&
+    translatedDuplicates.events[0]?.summary.includes("The company later disclosed"),
+);
+await translateEvents([translationEvent], { provider: mockProvider, cache: mockCache });
+check("同 URL 翻译缓存命中后不重复调用 provider", translationCalls.length === 2);
+const untranslated = await translateEvents([translationEvent]);
+check(
+  "未配置翻译器时保留原文并标记未翻译",
+  untranslated.stats.untranslated === 1 &&
+    untranslated.events[0]?.translationStatus === "untranslated" &&
+    untranslated.events[0]?.title === translationEvent.title,
+);
+const invalidTranslationConfig = await translateEvents([translationEvent], {
+  configurationError: true,
+});
+check(
+  "翻译配置不完整时保留原文并标记失败",
+  invalidTranslationConfig.stats.failed === 1 &&
+    invalidTranslationConfig.events[0]?.translationStatus === "failed",
+);
+const failedTranslation = await translateEvents([translationEvent], {
+  provider: {
+    cacheKey: "mock-failure",
+    async translate() {
+      throw new Error("mock provider failure");
+    },
+  },
+});
+check(
+  "翻译失败时回退原文并明确标记",
+  failedTranslation.stats.failed === 1 &&
+    failedTranslation.events[0]?.translationStatus === "failed" &&
+    failedTranslation.events[0]?.title === translationEvent.title,
+);
+const translatedMarkdown = renderWeeklyMarkdown(
+    buildReport(translatedDuplicates.events, now, "live", stats),
+    dumps,
+    DEFAULT_WEEKLY_TEMPLATE,
+);
+const untranslatedMarkdown = renderWeeklyMarkdown(
+    buildReport(untranslated.events, now, "live", stats),
+    dumps,
+    DEFAULT_WEEKLY_TEMPLATE,
+);
+check(
+    "Markdown 标注翻译状态并展示原文标题",
+    translatedMarkdown.includes("翻译状态：标题和摘要首句已翻译") &&
+      translatedMarkdown.includes(`原文标题：${translationEvent.title}`) &&
+      untranslatedMarkdown.includes("翻译状态：未翻译（保留原文）"),
+);
+let capturedAuthorization = "";
+const httpProvider = createHttpTranslationProvider(
+  "https://translator.invalid/v1/chat/completions",
+  "test-key-not-a-real-secret",
+  "test-model",
+  async (_input, init) => {
+    capturedAuthorization = new Headers(init?.headers).get("authorization") ?? "";
+    return Response.json({ choices: [{ message: { content: "中文译文" } }] });
+  },
+);
+const httpTranslation = await httpProvider.translate("test headline");
+check(
+  "HTTP provider 使用 secret header 并解析兼容响应",
+  httpTranslation === "中文译文" &&
+    capturedAuthorization === "Bearer test-key-not-a-real-secret",
+);
 
 // ---- 3. 模板一致性 ----
 console.log("[3/5] 模板一致性");
@@ -110,10 +280,18 @@ check("templates/weekly.md 与内嵌模板逐字节一致", templateFile === DEF
 console.log("[4/5] 报告生成（JSON + Markdown）");
 const { weekId } = isoWeek(now);
 check("ISO 周计算正确 (2026-12-30 -> 2026-W53)", weekId === "2026-W53", `got ${weekId}`);
-const report = buildReport(events, now, "fixture");
+check(
+  "ISO 周跨年正确 (2027-01-04 -> 2027-W01)",
+  isoWeek(new Date("2027-01-04T00:00:00Z")).weekId === "2027-W01",
+);
+const report = buildReport(events, now, "fixture", stats);
 const md = renderWeeklyMarkdown(report, dumps, templateFile);
 check("Markdown 渲染包含周 ID", md.includes("2026-W53"));
 check("Markdown 渲染无残留 {{占位符}}", !md.includes("{{"));
+check(
+  "Markdown 显示原始、过滤和去重统计",
+  md.includes("条目处理：原始 10 / 安全过滤 0 / 重复合并 2"),
+);
 const markdownWithLongSummary = renderWeeklyMarkdown(
   {
     ...report,
@@ -159,18 +337,31 @@ if (fontBytes) {
   const probeDoc = await (await import("pdf-lib")).PDFDocument.create();
   probeDoc.registerFontkit((await import("@pdf-lib/fontkit")).default);
   const probeFont = await probeDoc.embedFont(fontBytes, { subset: false });
-  const fittedSummary = fitSummaryToWidth(
-    linkedinSummary,
-    probeFont,
-    220,
-    2,
-  );
+  const fittedSummary = fitSummaryToWidth(linkedinSummary, probeFont, 220, {
+    ...DEFAULT_PDF_LAYOUT,
+    summaryMaxLines: 2,
+  });
   check(
     "PDF 摘要按渲染宽度收敛且不截断英文单词",
     fittedSummary.endsWith("……") &&
       !fittedSummary.endsWith("她提到 L……") &&
       fittedSummary.length < linkedinSummary.length,
     fittedSummary,
+  );
+  const customLayout = {
+      ...DEFAULT_PDF_LAYOUT,
+      page: { ...DEFAULT_PDF_LAYOUT.page, width: 420, height: 595 },
+  };
+  const customLayoutPdf = await generateWeeklyPdf(report, {
+      fontBytes,
+      layout: customLayout,
+  });
+  const { PDFDocument } = await import("pdf-lib");
+  const customLayoutDoc = await PDFDocument.load(customLayoutPdf);
+  const customPage = customLayoutDoc.getPages()[0];
+  check(
+      "PDF 页面尺寸由 layout 配置驱动",
+      customPage.getWidth() === 420 && customPage.getHeight() === 595,
   );
 }
 
@@ -180,7 +371,7 @@ if (fontBytes) {
 // 2) 数字间距异常——字体残留 GSUB 时数字被替换为高 gid 变体，
 //    pdf-lib /W 表未覆盖导致回退全角宽度（"2026-W53" 变成 "2 0 2 6 - W 5 3"）。
 try {
-  const { execSync } = await import("node:child_process");
+  const { execFileSync, execSync } = await import("node:child_process");
   execSync("pdftoppm -v", { stdio: "ignore" });
   const prefix = join(outDir, ".render-check");
   execSync(
@@ -188,6 +379,41 @@ try {
   );
   const png = readFileSync(`${prefix}-1.png`);
   check("渲染出第一页 PNG", png.length > 1000);
+  try {
+    const compareScript = [
+      "from PIL import Image, ImageChops",
+      "import sys",
+      "baseline = Image.open(sys.argv[1]).convert('1')",
+      "current = Image.open(sys.argv[2]).convert('L').point(lambda p: 255 if p > 200 else 0).convert('1')",
+      "if baseline.size != current.size: raise SystemExit('render dimensions differ')",
+      "diff = ImageChops.difference(baseline, current)",
+      "changed = sum(count for count, value in (diff.getcolors() or []) if value)",
+      "ratio = changed / (baseline.width * baseline.height)",
+      "print(f'changed pixels: {ratio:.4%}')",
+      "raise SystemExit(0 if ratio <= 0.01 else 1)",
+    ].join("\n");
+    const comparison = execFileSync("python3", [
+      "-c",
+      compareScript,
+      join(root, "fixtures/pdf-baseline.png"),
+      `${prefix}-1.png`,
+    ]).toString().trim();
+    check("PDF 渲染截图与基线差异 ≤ 1%", true, comparison);
+    console.log(`  · ${comparison}`);
+  } catch (error) {
+    if (
+      error?.code === "ENOENT" ||
+      error?.stderr?.toString().includes("ModuleNotFoundError")
+    ) {
+      console.log("  · Python/Pillow 不可用，跳过截图基线对比");
+    } else {
+      check(
+        "PDF 渲染截图与基线差异 ≤ 1%",
+        false,
+        error.stdout?.toString() || error.stderr?.toString(),
+      );
+    }
+  }
 
   // 间距回归探针：单独渲染 "2026-W53"@16pt，量测渲染宽度
   const probeDoc = await (await import("pdf-lib")).PDFDocument.create();

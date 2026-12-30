@@ -25,6 +25,11 @@ export default defineConfig({
         name: REPORTS_BUCKET_NAME,
       }),
       REPORT_MODE: bindings.text("fixture"),
+      TRANSLATION_API_URL: bindings.text(process.env.TRANSLATION_API_URL ?? ""),
+      TRANSLATION_MODEL: bindings.text(process.env.TRANSLATION_MODEL ?? "gpt-4o-mini"),
+      SECURITY_RELEVANCE_THRESHOLD: bindings.text(
+        process.env.SECURITY_RELEVANCE_THRESHOLD ?? "1",
+      ),
     },
     // 每周一 01:00 UTC 触发。仅作配置，本 MVP 不部署、不启用真实 Cron。
     triggers: [triggers.scheduled({ schedule: "0 1 * * 1" })],

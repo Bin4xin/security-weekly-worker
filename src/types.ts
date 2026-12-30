@@ -17,10 +17,22 @@ export interface SecurityEvent {
   category: Category;
   region: Region;
   summary: string;
+  translationStatus?: "translated" | "untranslated" | "failed";
+  originalTitle?: string;
+  originalSummary?: string;
   cveIds: string[];
   tags: string[];
   /** 去重归并时保留的其他来源 URL */
   duplicateOf?: string[];
+}
+
+export interface EventProcessingStats {
+  rawCount: number;
+  afterDedupe: number;
+  filteredByRelevance: number;
+  mergedByUrl: number;
+  mergedByTitle: number;
+  mergedByCve: number;
 }
 
 export interface RawItem {
@@ -52,6 +64,7 @@ export interface WeeklyReport {
     byRegion: Record<Region, number>;
     byCategory: Record<Category, number>;
   };
+  processing: EventProcessingStats;
   events: SecurityEvent[];
 }
 
@@ -93,4 +106,8 @@ export interface Env {
   REPORTS_BUCKET: R2Bucket;
   REPORT_MODE?: string;
   ARTIFACTS_NAMESPACE?: string;
+  TRANSLATION_API_URL?: string;
+  TRANSLATION_API_KEY?: string;
+  TRANSLATION_MODEL?: string;
+  SECURITY_RELEVANCE_THRESHOLD?: string;
 }

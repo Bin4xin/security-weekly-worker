@@ -2,7 +2,7 @@
 
 每周网络安全事件订阅仓库 + PDF 周报的自动化流水线（MVP）。
 
-一个 TypeScript Cloudflare Worker：每周抓取可配置的网络安全 RSS 源 → 去重/归一化/分类（国内/国外 × 漏洞/事件/政策/其他）→ 生成结构化 JSON 与 Markdown 周报 → 用 `pdf-lib` 生成 PDF → PDF 存 R2（`reports/YYYY-Www.pdf`）→ 在 Cloudflare Artifacts 创建/更新周报仓库 `security-weekly-YYYY-Www` 并提交原始数据、JSON、Markdown、模板和脚本。
+一个 TypeScript Cloudflare Worker：每周抓取可配置的网络安全 RSS 源 → 安全相关性过滤、去重/归一化/分类（国内/国外 × 漏洞/事件/政策/其他）→ 可选翻译国外标题与摘要首句 → 生成结构化 JSON 与 Markdown 周报 → 用 `pdf-lib` 生成可配置版式的 PDF → PDF 存 R2（`reports/YYYY-Www.pdf`）→ 在 Cloudflare Artifacts 创建/更新周报仓库 `security-weekly-YYYY-Www` 并提交成功源的原始数据、JSON、Markdown、模板和脚本。
 
 ## 目录结构
 
@@ -13,16 +13,18 @@
 │   ├── pipeline.ts         # 流水线编排
 │   ├── sources.ts          # 可配置源列表（新增数据源改这里）
 │   ├── fetch.ts            # 抓取与限速（串行 + 最小间隔 + 超时 + 单源失败隔离）
-│   ├── normalize.ts        # canonical URL / 标题哈希 / CVE 三级去重 + 归一化 + 分类
+│   ├── normalize.ts        # 安全相关性筛选 + canonical URL / 标题哈希 / CVE 去重 + 分类
+│   ├── translate.ts        # 可选翻译 provider、R2 缓存及原文回退
 │   ├── report.ts           # ISO 周计算、JSON/Markdown 生成、极简模板引擎
 │   ├── template.ts         # 内嵌模板常量（与 templates/weekly.md 保持一致，测试断言）
 │   ├── pdf.ts              # pdf-lib 生成 PDF（无 headless browser / 容器 / ffmpeg）
+│   ├── pdf-layout.ts       # PDF 版式、字体、间距、颜色配置
 │   ├── artifacts.ts        # Artifacts 仓库创建 + isomorphic-git 提交推送
 │   ├── memory-fs.ts        # 内存文件系统（供 isomorphic-git 在 Worker 内使用）
 │   ├── fixtures.ts         # 本地 fixture 样本数据
 │   └── types.ts            # 类型定义
 ├── templates/weekly.md     # 周报模板（{{var}} + {{#list}}...{{/list}} 语法）
-├── fixtures/               # 解析器测试用 RSS/Atom 样本
+├── fixtures/               # RSS/Atom 样本与 PDF 截图基线
 ├── scripts/
 │   ├── local-test.mjs      # 纯 Node 本地验证（不起 dev server、不需要任何凭证）
 │   └── verify-remote.sh    # 真实 Cloudflare 端到端验证（需先 cf auth login）
@@ -35,7 +37,7 @@
 ```sh
 npm install
 npm run typecheck        # tsc --noEmit
-npm run test:node        # 纯 Node：解析/去重/分类/模板/PDF 全链路，输出写入 out/
+npm run test:node        # 纯 Node：解析/过滤/去重/翻译 mock/模板/PDF 截图回归，输出写入 out/
 ```
 
 带模拟器的完整 Worker（本地 Artifacts + 本地 R2，均不需要 Cloudflare 凭证，需 git ≥ 2.32）：
@@ -78,12 +80,37 @@ RESP=$(curl -X POST http://localhost:8787/admin/read-token -H "content-type: app
   format: "rss",              // "rss"（RSS2.0/Atom 自动嗅探）或 "json"（JSON Feed）
   region: "foreign",          // "domestic" | "国外 foreign"
   defaultCategory: "incident",// "vuln" | "incident" | "policy" | "other"（条目级规则可覆盖）
+  securityRelevance: "trusted", // 安全专门源可豁免；综合源设为 "filter"（默认）
   tags: ["news"],
   maxItems: 30,
 }
 ```
 
 约束：只用公开、免登录、允许聚合的源；抓取串行且两次请求间隔 ≥1.5s；只保留标题/摘要/链接，全文版权归原站。
+
+### 安全相关性过滤
+
+- `securityRelevance: "trusted"` 仅用于专门的安全资讯源，直接保留其条目；未指定或设为 `"filter"` 的源必须命中安全关键词规则。Solidot 配置为 `"filter"`。
+- 默认关键词规则在 `src/normalize.ts` 的 `DEFAULT_SECURITY_KEYWORDS`，可按项目需求编辑；`SECURITY_RELEVANCE_THRESHOLD` 设置至少需要命中的规则数，默认为 `1`。过滤/去重数量会写入周报统计。
+- 当前选择丢弃未命中的条目，不进入事件清单；启发式规则可能漏掉没有安全术语的真实事件，也可能误收含安全关键词的普通资讯。
+
+### 可选翻译
+
+翻译默认关闭。配置 OpenAI Chat Completions 兼容的 HTTPS endpoint 和模型，并将 API key 作为 secret 注入：
+
+```sh
+TRANSLATION_API_URL=https://translation.example/v1/chat/completions \
+TRANSLATION_MODEL=gpt-4o-mini \
+npm run dev
+```
+
+本地把 `TRANSLATION_API_KEY=...` 放入 `.dev.vars`（该文件已忽略）；部署环境通过 Cloudflare secret 配置同名 secret。不要把 key 放在 `.env.example`、命令参数、remote URL 或日志中。
+
+启用后只翻译国外事件标题和摘要首句；Markdown/PDF 标注翻译状态并显示译文标题对应的原文标题，完整原文也保存在 JSON。翻译结果以 provider 和 canonical URL 为键缓存在 R2 的 `cache/translations/v1/`，相同源条目重复运行不会重复调用 provider。未配置时保留原文并标“未翻译”；调用失败时保留原文并标“翻译失败”。翻译调用仅在显式配置 provider 后发生。
+
+### PDF 版式
+
+默认保留当前样式：A4 纵向、页边距 54pt；标题 20pt、副标题 12pt、条目标题 11pt、正文 10pt、摘要 9pt；无封面/目录，条目按国内/国外分组，摘要最多 4 行；页脚居中显示“第 x 页 / 共 y 页”，文末保留版权声明。所有版式值集中在 `src/pdf-layout.ts` 的 `DEFAULT_PDF_LAYOUT`，也可通过 `generateWeeklyPdf(..., { layout })` 覆盖。`fixtures/pdf-baseline.png` 是当前默认版式截图基线，本地测试将 PDF 渲染截图与其逐像素比较（允许最多 1% 差异）。
 
 ## 如何手动触发一次周报生成
 
@@ -123,6 +150,7 @@ git -c http.extraHeader="Authorization: Bearer <WRITE_TOKEN>" push origin main
 - 本 MVP 未部署 Worker、未启用真实 Cron、未创建真实云端资源（见验收报告中的阻塞说明）。
 - RSS 抓取在部分网络环境/数据中心 IP 下会被源站拒绝（403/521/超时）；单源失败不影响整体，报告会记录失败原因。
 - 分类规则为关键词启发式，非精确分类；region 以源配置优先。
+- 安全相关性过滤同样为关键词启发式；自定义 source 的默认策略是过滤，需为可信安全源显式设为 `securityRelevance: "trusted"`。翻译需要外部 OpenAI-compatible provider 与 secret，译文可能有误；未配置时不会调用外部服务。
 - PDF 使用单一字重字体；无 CJK 字体时降级为 Helvetica（中文显示为 `?`）。
 - 摘要长度上限集中配置在 `src/text.ts`：抓取/归一化最多 500 字、Markdown 最多 200 字；文本在句界或词界收敛并以“……”提示截断。PDF 按字体实际渲染宽度自适应，摘要最多 4 行。
 - 每周一仓库、同周多次运行会追加提交（线性历史）；跨周自动新建仓库。

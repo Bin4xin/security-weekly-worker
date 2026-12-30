@@ -11,6 +11,8 @@ export interface SourceConfig {
   region: Region;
   /** 该源的默认分类；条目级分类规则仍可覆盖 */
   defaultCategory: Category;
+  /** trusted 源豁免相关性判定；其余源默认需匹配安全关键词 */
+  securityRelevance?: "trusted" | "filter";
   tags?: string[];
   /** 每源最多取多少条，防失控 */
   maxItems?: number;
@@ -28,6 +30,7 @@ export const SOURCES: SourceConfig[] = [
     format: "rss",
     region: "foreign",
     defaultCategory: "incident",
+    securityRelevance: "trusted",
     tags: ["advisory", "us-cert"],
     maxItems: 30,
   },
@@ -38,6 +41,7 @@ export const SOURCES: SourceConfig[] = [
     format: "rss",
     region: "foreign",
     defaultCategory: "incident",
+    securityRelevance: "trusted",
     tags: ["news"],
     maxItems: 30,
   },
@@ -48,6 +52,7 @@ export const SOURCES: SourceConfig[] = [
     format: "rss",
     region: "foreign",
     defaultCategory: "incident",
+    securityRelevance: "trusted",
     tags: ["news"],
     maxItems: 30,
   },
@@ -58,6 +63,7 @@ export const SOURCES: SourceConfig[] = [
     format: "rss",
     region: "domestic",
     defaultCategory: "vuln",
+    securityRelevance: "trusted",
     tags: ["vuln", "cn"],
     maxItems: 30,
   },
@@ -68,6 +74,7 @@ export const SOURCES: SourceConfig[] = [
     format: "rss",
     region: "domestic",
     defaultCategory: "incident",
+    securityRelevance: "trusted",
     tags: ["news", "cn"],
     maxItems: 30,
   },
@@ -79,6 +86,7 @@ export const SOURCES: SourceConfig[] = [
     format: "rss",
     region: "domestic",
     defaultCategory: "other",
+    securityRelevance: "filter",
     tags: ["news", "cn"],
     maxItems: 20,
   },
@@ -89,6 +97,7 @@ export const SOURCES: SourceConfig[] = [
     format: "rss",
     region: "foreign",
     defaultCategory: "incident",
+    securityRelevance: "trusted",
     tags: ["news"],
     maxItems: 20,
   },
@@ -99,6 +108,7 @@ export const SOURCES: SourceConfig[] = [
     format: "rss",
     region: "foreign",
     defaultCategory: "policy",
+    securityRelevance: "trusted",
     tags: ["opinion", "policy"],
     maxItems: 20,
   },

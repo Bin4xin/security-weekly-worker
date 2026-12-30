@@ -2,6 +2,7 @@ import { DEFAULT_WEEKLY_TEMPLATE } from "./template";
 import { SUMMARY_LIMITS, truncateSummary } from "./text";
 import type {
   Category,
+  EventProcessingStats,
   RawSourceDump,
   Region,
   SecurityEvent,
@@ -37,6 +38,14 @@ export function buildReport(
   events: SecurityEvent[],
   now: Date,
   mode: "fixture" | "live",
+  processing: EventProcessingStats = {
+    rawCount: events.length,
+    afterDedupe: events.length,
+    filteredByRelevance: 0,
+    mergedByUrl: 0,
+    mergedByTitle: 0,
+    mergedByCve: 0,
+  },
 ): WeeklyReport {
   const { weekId, from, to } = isoWeek(now);
   const byRegion: Record<Region, number> = { domestic: 0, foreign: 0 };
@@ -57,6 +66,7 @@ export function buildReport(
     mode,
     totalEvents: events.length,
     counts: { byRegion, byCategory },
+    processing,
     events,
   };
 }
@@ -120,8 +130,26 @@ export function renderWeeklyMarkdown(
     countIncident: String(report.counts.byCategory.incident),
     countPolicy: String(report.counts.byCategory.policy),
     countOther: String(report.counts.byCategory.other),
+    rawCount: String(report.processing.rawCount),
+    filteredCount: String(report.processing.filteredByRelevance),
+    mergedCount: String(
+      report.processing.mergedByUrl +
+        report.processing.mergedByTitle +
+        report.processing.mergedByCve,
+    ),
     events: report.events.map((e) => ({
       title: esc(e.title),
+      translationStatusPresent: e.translationStatus !== undefined,
+      translationStatus:
+        e.translationStatus === "translated"
+          ? "标题和摘要首句已翻译"
+          : e.translationStatus === "failed"
+            ? "翻译失败（保留原文）"
+            : e.translationStatus === "untranslated"
+              ? "未翻译（保留原文）"
+              : "",
+      originalTitlePresent: Boolean(e.originalTitle && e.originalTitle !== e.title),
+      originalTitle: esc(e.originalTitle ?? ""),
       url: e.url,
       cveSuffix: e.cveIds.length ? ` [${e.cveIds.join(", ")}]` : "",
       regionLabel: REGION_LABEL[e.region],

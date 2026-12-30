@@ -1,6 +1,12 @@
 import type { SourceConfig } from "./sources";
 import { SUMMARY_LIMITS, truncateSummary } from "./text";
-import type { Category, RawSourceDump, Region, SecurityEvent } from "./types";
+import type {
+  Category,
+  EventProcessingStats,
+  RawSourceDump,
+  Region,
+  SecurityEvent,
+} from "./types";
 
 // ---------- 工具 ----------
 
@@ -73,6 +79,35 @@ export function classifyCategory(
 
 const DOMESTIC_RE = /([\u4e00-\u9fff]|cnvd|cnnvd|奇安信|绿盟|安天|微步|阿里云|腾讯云|华为)/;
 
+export const DEFAULT_SECURITY_KEYWORDS: RegExp[] = [
+  /CVE-\d{4}-\d{4,7}/i,
+  /漏洞|零日|远程代码执行|提权|注入|安全更新|补丁|被盗|窃取|代码泄露/i,
+  /网络安全|网络攻击|数据泄露|勒索|钓鱼|恶意软件|入侵|漏洞利用|隐私/i,
+  /\b(?:cybersecurity|cyber attack|attack|vulnerabilit(?:y|ies)|exploit|ransomware|phishing|malware|data breach|data leak|security advisory|security update|patch|intrusion|hack(?:ed|ing)?|stolen|steal|theft|exfiltration|apt)\b/i,
+  /\b(?:CISA|NIST|CERT|KEV|IOC|DDoS|XSS|SQLi|RCE)\b/i,
+];
+
+export interface NormalizeOptions {
+  securityKeywords?: readonly RegExp[];
+  minimumSecurityMatches?: number;
+}
+
+function meetsSecurityThreshold(
+  title: string,
+  summary: string,
+  categories: string[] | undefined,
+  keywords: readonly RegExp[],
+  threshold: number,
+): boolean {
+  const text = `${title} ${summary} ${(categories ?? []).join(" ")}`;
+  let matches = 0;
+  for (const keyword of keywords) {
+    keyword.lastIndex = 0;
+    if (keyword.test(text) && ++matches >= threshold) return true;
+  }
+  return false;
+}
+
 export function classifyRegion(
   title: string,
   summary: string,
@@ -87,27 +122,25 @@ export function classifyRegion(
 
 export interface NormalizeResult {
   events: SecurityEvent[];
-  stats: {
-    rawCount: number;
-    afterDedupe: number;
-    mergedByUrl: number;
-    mergedByTitle: number;
-    mergedByCve: number;
-  };
+  stats: EventProcessingStats;
 }
 
 export function normalizeAndDedupe(
   dumps: RawSourceDump[],
   sources: SourceConfig[],
+  options: NormalizeOptions = {},
 ): NormalizeResult {
   const sourceById = new Map(sources.map((s) => [s.id, s]));
-  const stats = {
+  const stats: EventProcessingStats = {
     rawCount: 0,
     afterDedupe: 0,
+    filteredByRelevance: 0,
     mergedByUrl: 0,
     mergedByTitle: 0,
     mergedByCve: 0,
   };
+  const keywords = options.securityKeywords ?? DEFAULT_SECURITY_KEYWORDS;
+  const threshold = Math.max(1, Math.floor(options.minimumSecurityMatches ?? 1));
 
   const byUrl = new Map<string, SecurityEvent>();
   const byTitle = new Map<string, SecurityEvent>();
@@ -119,6 +152,19 @@ export function normalizeAndDedupe(
     if (!src) continue;
     for (const item of dump.items) {
       stats.rawCount++;
+      if (
+        src.securityRelevance !== "trusted" &&
+        !meetsSecurityThreshold(
+          item.title,
+          item.summary ?? "",
+          item.categories,
+          keywords,
+          threshold,
+        )
+      ) {
+        stats.filteredByRelevance++;
+        continue;
+      }
       const url = canonicalUrl(item.url);
       const titleKey = fnv1a(normalizeTitle(item.title));
       const cveIds = extractCveIds(`${item.title} ${item.summary ?? ""}`);
