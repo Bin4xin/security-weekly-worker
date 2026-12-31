@@ -47,7 +47,7 @@ jobs:
         run: npm run test:node
 
       - name: Generate live report
-        run: npm run report:live -- --output-dir out
+        run: npm run report:live -- --output-dir out/live
 
       - name: Verify feed results
         run: |
@@ -55,8 +55,12 @@ jobs:
           import { appendFile, readFile, readdir } from "node:fs/promises";
           import { join } from "node:path";
 
-          const rawRoot = "out/data/raw";
-          const week = (await readdir(rawRoot)).sort().at(-1);
+          const rawRoot = "out/live/data/raw";
+          const week = (await readdir(rawRoot, { withFileTypes: true }))
+            .filter((entry) => entry.isDirectory())
+            .map((entry) => entry.name)
+            .sort()
+            .at(-1);
           if (!week) throw new Error("No raw feed results were generated");
 
           const files = (await readdir(join(rawRoot, week)))
@@ -91,7 +95,7 @@ jobs:
         with:
           name: weekly-report-${{ github.run_id }}
           path: |
-            out/reports/**
-            out/data/**
+            out/live/reports/**
+            out/live/data/**
           if-no-files-found: warn
           retention-days: 30
