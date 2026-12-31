@@ -17,7 +17,7 @@ on:
     - cron: "0 1 * * 1"
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: weekly-security-report-${{ github.ref }}
@@ -48,6 +48,35 @@ jobs:
 
       - name: Generate live report
         run: npm run report:live -- --output-dir out/live
+
+      - name: Publish report to repository
+        if: github.ref == 'refs/heads/main'
+        run: |
+          week="$(find out/live/data/raw -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort | tail -n 1)"
+          if [ -z "$week" ]; then
+            echo "No weekly raw feed directory was generated"
+            exit 1
+          fi
+
+          mkdir -p "data/raw/$week"
+          cp -- "out/live/reports/$week.md" reports/
+          cp -- "out/live/reports/$week.pdf" reports/
+          cp -- "out/live/data/events/$week.json" data/events/
+          cp -- "out/live/data/raw/$week/"*.json "data/raw/$week/"
+
+          git add -- \
+            "reports/$week.md" \
+            "reports/$week.pdf" \
+            "data/events/$week.json" \
+            "data/raw/$week"
+          if git diff --cached --quiet; then
+            echo "Weekly report is unchanged; no commit needed."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "docs: publish weekly security report $week"
+            git push origin HEAD:main
+          fi
 
       - name: Verify feed results
         run: |
