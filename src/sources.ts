@@ -16,6 +16,8 @@ export interface SourceConfig {
   tags?: string[];
   /** 每源最多取多少条，防失控 */
   maxItems?: number;
+  /** 源站响应较慢时覆盖默认抓取超时 */
+  timeoutMs?: number;
 }
 
 /**
@@ -33,6 +35,7 @@ export const SOURCES: SourceConfig[] = [
     securityRelevance: "trusted",
     tags: ["advisory", "us-cert"],
     maxItems: 30,
+    timeoutMs: 30_000,
   },
   {
     id: "bleepingcomputer",
@@ -55,6 +58,7 @@ export const SOURCES: SourceConfig[] = [
     securityRelevance: "trusted",
     tags: ["news"],
     maxItems: 30,
+    timeoutMs: 30_000,
   },
   {
     id: "cnvd",

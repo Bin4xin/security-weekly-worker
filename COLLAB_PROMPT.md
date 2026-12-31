@@ -11,7 +11,8 @@
 **验证状态**：
 - `npm run typecheck`、`npm run test:node` 全部通过；CLI fixture 测试验证按周写出 Markdown/JSON/PDF/原始源文件，并拒绝非 Cron 推送。PDF 截图基线差异 0.0000%；
 - `cf dev` 本地模拟器（Artifacts local + R2 local）全链路通过：创建仓库 → 推送 → clone 验证 → R2 读回 PDF → `/cdn-cgi/local/scheduled` 触发；
-- 手动 live CLI 实测生成 `2026-W53`：46 条事件、8 个原始源文件、PDF 1,543,476 bytes / A4 7 页；Freebuf、Solidot、Krebs、Schneier 成功，CISA、BleepingComputer、The Hacker News、CNVD 失败状态如实记录。输出留在 `out/cnb-live-smoke/`，没有推送；
+- 手动 live CLI 实测生成 `2026-W53`：46 条事件、8 个原始源文件、PDF 1,543,476 bytes / A4 7 页；测试时 CISA、BleepingComputer、The Hacker News、CNVD 失败状态如实记录。输出留在 `out/cnb-live-smoke/`，没有推送；
+- 2026-12-31 抓取稳健性更新后 live CLI 实测：事件 71 条、PDF 1,554,320 bytes / A4 11 页；CISA 30、Freebuf 20、Solidot 20、Krebs 10、Schneier 10 源条目解析成功；BleepingComputer 403、The Hacker News 两次请求后超时、CNVD 两次 521。CISA XML 实体限制已调整为有界扩展；本地网络测试不等于 CNB Runner 验证；
 - CNB 配置和 CLI 仅本地实现；推送到 CNB 前不生效，不自动启用远程定时任务。
 
 **环境**：Node 22、git 2.43、cf CLI 1.4.0（~/.npm-global/bin）、wrangler 4.177。Cloudflare 认证未打通（无 API token，两次 OAuth 设备码未获批），真实云端资源尚未创建；用户明确“不推送代码”。CNB 配置和 CLI 仅本地实现，除非用户另行明确要求，不推送到远端或启用真实计划任务。
@@ -60,7 +61,7 @@
 ## 五、其他未来方向（按优先级，逐项提议→实现→验证）
 
 1. 测试加固：local-test 已补充摘要、过滤、翻译、CVE 小写和 ISO 周跨年断言；仍可补分类规则边界并评估是否引入 vitest。
-2. 健壮性：抓取重试（指数退避，仍遵守限速）、响应体大小上限、RSS 非 UTF-8 编码兼容（GBK 等）。
+2. 健壮性：已加一次指数退避重试（仅网络错误/常见临时 HTTP 错误）、源级超时、受限 XML 实体展开与解析失败显式报告；仍可加响应体大小上限、RSS 非 UTF-8 编码兼容（GBK 等）。
 3. PDF 排版：长 URL 当前按显示宽度换行；目录页仍未实现。
 4. 报告质量：分类规则可配置化、tags 归并策略；CVE 大小写目前已覆盖。
 5. Artifacts 提交：commit message 规范化、同周重复运行无变更则跳过提交；data/raw 现在只保留成功源。

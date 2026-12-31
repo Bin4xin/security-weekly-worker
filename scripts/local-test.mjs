@@ -27,7 +27,7 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
 
-const { parseFeed } = await import("../src/fetch.ts");
+const { fetchSource, parseFeed } = await import("../src/fetch.ts");
 const {
   normalizeAndDedupe,
   extractCveIds,
@@ -67,6 +67,55 @@ const atom = readFileSync(join(root, "fixtures/sample-atom.xml"), "utf8");
 const atomItems = parseFeed(atom, 10);
 check("Atom 解析出 1 条", atomItems.length === 1);
 check("Atom 链接取自 href", atomItems[0]?.url === "https://example.security/atom/phishing-2026");
+const expandedEntitiesXml = `<rss><channel><item><title>Entity expansion test</title><link>https://fixture.invalid/entity</link><description>${"&amp;".repeat(1_200)}</description></item></channel></rss>`;
+check(
+  "RSS 解析器在安全上限内接受 CISA 风格的实体较多 feed",
+  parseFeed(expandedEntitiesXml, 10).length === 1,
+);
+let transientAttempts = 0;
+const transientSource = {
+  id: "retry-test",
+  name: "Retry test",
+  url: "https://fixture.invalid/retry.xml",
+  region: "foreign",
+  defaultCategory: "incident",
+};
+const transientResult = await fetchSource(transientSource, {
+  retryDelayMs: 0,
+  fetchImpl: async () => {
+    transientAttempts++;
+    if (transientAttempts === 1) return new Response("", { status: 521 });
+    return new Response(
+      `<rss><channel><item><title>Retry succeeded</title><link>https://fixture.invalid/retry</link></item></channel></rss>`,
+    );
+  },
+});
+check(
+  "HTTP 521 短暂错误重试一次后成功",
+  transientAttempts === 2 &&
+    transientResult.itemCount === 1 &&
+    !transientResult.error,
+);
+let forbiddenAttempts = 0;
+const forbiddenResult = await fetchSource(transientSource, {
+  retryDelayMs: 0,
+  fetchImpl: async () => {
+    forbiddenAttempts++;
+    return new Response("", { status: 403 });
+  },
+});
+check(
+  "HTTP 403 不重试，避免对明确拒绝的源重复请求",
+  forbiddenAttempts === 1 && forbiddenResult.error === "HTTP 403",
+);
+const invalidFeed = await fetchSource(transientSource, {
+  fetchImpl: async () => new Response("<html>blocked</html>"),
+});
+check(
+  "HTML/格式错误响应被记录为抓取失败而不是成功 0 条",
+  invalidFeed.itemCount === 0 &&
+    invalidFeed.error === "Response is not an RSS or Atom feed",
+);
 
 // ---- 2. 去重 / 归一化 / 分类 ----
 console.log("[2/5] 去重 / 归一化 / 分类（fixture 数据）");

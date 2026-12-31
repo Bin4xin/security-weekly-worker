@@ -5,8 +5,11 @@ import type { RawItem, RawSourceDump } from "./types";
 
 const DEFAULT_TIMEOUT_MS = 10_000;
 const DEFAULT_MIN_INTERVAL_MS = 1_500; // 全局限速：相邻两次请求的最小间隔
+const DEFAULT_MAX_RETRIES = 1;
+const DEFAULT_RETRY_DELAY_MS = 1_500;
 const USER_AGENT =
-  "security-weekly-digest/0.1 (+https://example.invalid; aggregated headlines only; rate-limited)";
+  "security-weekly-worker/0.1 (+https://cnb.cool/sentinel-seclab/security-weekly-worker; aggregated headlines only; rate-limited)";
+const RETRYABLE_STATUS_CODES = new Set([408, 425, 429, 500, 502, 503, 504, 521, 522, 523, 524]);
 
 export interface FetchOptions {
   timeoutMs?: number;
@@ -15,6 +18,10 @@ export interface FetchOptions {
   maxItemsPerSource?: number;
   /** 自定义 fetch（测试注入用） */
   fetchImpl?: typeof fetch;
+  /** 短暂网络错误的最大重试次数 */
+  maxRetries?: number;
+  /** 重试退避基准时间 */
+  retryDelayMs?: number;
 }
 
 function sleep(ms: number): Promise<void> {
@@ -44,6 +51,12 @@ const parser = new XMLParser({
   attributeNamePrefix: "@_",
   textNodeName: "#text",
   trimValues: true,
+  // CISA's official feed currently contains >200k entity references;
+  // cap both expansion count and expanded text to keep parsing bounded.
+  processEntities: {
+    maxTotalExpansions: 500_000,
+    maxExpandedLength: 500_000,
+  },
 });
 
 function textOf(node: unknown): string {
@@ -80,12 +93,7 @@ function linkOf(node: unknown): string {
 
 /** 解析 RSS 2.0 / RDF / Atom，返回归一化前的原始条目 */
 export function parseFeed(xml: string, maxItems: number): RawItem[] {
-  let doc: Record<string, unknown>;
-  try {
-    doc = parser.parse(xml) as Record<string, unknown>;
-  } catch {
-    return [];
-  }
+  const doc = parser.parse(xml) as Record<string, unknown>;
 
   // RSS 2.0: rss > channel > item
   const rss = doc.rss as Record<string, unknown> | undefined;
@@ -103,7 +111,7 @@ export function parseFeed(xml: string, maxItems: number): RawItem[] {
     kind = "atom";
     entries = asArray(feed.entry as unknown);
   } else {
-    return [];
+    throw new Error("Response is not an RSS or Atom feed");
   }
 
   const items: RawItem[] = [];
@@ -142,11 +150,9 @@ export function parseFeed(xml: string, maxItems: number): RawItem[] {
 
 /** 解析 JSON Feed (https://jsonfeed.org) */
 export function parseJsonFeed(json: string, maxItems: number): RawItem[] {
-  let doc: { items?: unknown[] };
-  try {
-    doc = JSON.parse(json) as { items?: unknown[] };
-  } catch {
-    return [];
+  const doc: { items?: unknown[] } = JSON.parse(json) as { items?: unknown[] };
+  if (doc.items !== undefined && !Array.isArray(doc.items)) {
+    throw new Error("JSON Feed items must be an array");
   }
   const items: RawItem[] = [];
   for (const entry of (doc.items ?? []).slice(0, maxItems)) {
@@ -178,32 +184,61 @@ export async function fetchSource(
   opts: FetchOptions = {},
 ): Promise<RawSourceDump> {
   const fetchImpl = opts.fetchImpl ?? fetch;
-  const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const timeoutMs = opts.timeoutMs ?? source.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const maxItems = opts.maxItemsPerSource ?? source.maxItems ?? 30;
+  const maxRetries = Math.max(0, Math.floor(opts.maxRetries ?? DEFAULT_MAX_RETRIES));
+  const retryDelayMs = Math.max(0, opts.retryDelayMs ?? DEFAULT_RETRY_DELAY_MS);
   const fetchedAt = new Date().toISOString();
 
   try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    let body: string;
-    try {
-      const res = await fetchImpl(source.url, {
-        signal: controller.signal,
-        headers: {
-          "user-agent": USER_AGENT,
-          accept:
-            source.format === "json"
-              ? "application/feed+json, application/json"
-              : "application/rss+xml, application/atom+xml, application/xml, text/xml",
-        },
-        redirect: "follow",
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      body = await res.text();
-    } finally {
-      clearTimeout(timer);
+    let body: string | undefined;
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetchImpl(source.url, {
+          signal: controller.signal,
+          headers: {
+            "user-agent": USER_AGENT,
+            accept:
+              source.format === "json"
+                ? "application/feed+json, application/json"
+                : "application/rss+xml, application/atom+xml, application/xml, text/xml",
+          },
+          redirect: "follow",
+        });
+        if (!res.ok) {
+          await res.body?.cancel();
+          const error = new Error(`HTTP ${res.status}`) as Error & {
+            status: number;
+          };
+          error.status = res.status;
+          throw error;
+        }
+        body = await res.text();
+        break;
+      } catch (err) {
+        const status =
+          typeof err === "object" && err !== null && "status" in err
+            ? Number(err.status)
+            : undefined;
+        const retryable =
+          status === undefined || RETRYABLE_STATUS_CODES.has(status);
+        if (!retryable || attempt >= maxRetries) {
+          const message = err instanceof Error ? err.message : String(err);
+          throw attempt > 0
+            ? new Error(`${message} (after ${attempt + 1} attempts)`)
+            : err;
+        }
+        await sleep(retryDelayMs * 2 ** attempt);
+      } finally {
+        clearTimeout(timer);
+      }
     }
 
+    if (body === undefined) {
+      throw new Error("Feed fetch completed without a response body");
+    }
     const items =
       source.format === "json"
         ? parseJsonFeed(body, maxItems)

@@ -118,6 +118,12 @@ RESP=$(curl -X POST http://localhost:8787/admin/read-token -H "content-type: app
 - 默认关键词规则在 `src/normalize.ts` 的 `DEFAULT_SECURITY_KEYWORDS`，可按项目需求编辑；`SECURITY_RELEVANCE_THRESHOLD` 设置至少需要命中的规则数，默认为 `1`。过滤/去重数量会写入周报统计。
 - 当前选择丢弃未命中的条目，不进入事件清单；启发式规则可能漏掉没有安全术语的真实事件，也可能误收含安全关键词的普通资讯。
 
+### 抓取失败处理
+
+- RSS 请求顺序执行，默认 10 秒超时，CISA 与 The Hacker News 的超时放宽到 30 秒；网络错误和 408/425/429/5xx（含 521）最多指数退避重试 1 次。HTTP 403 不重试，因为通常是站点/WAF 明确拒绝；不会通过代理或伪装请求绕过限制。
+- XML 解析最多允许 500,000 次实体展开、展开文本最多 500,000 字符，以容纳 CISA 官方 feed 当前的大量 XML 实体引用，同时保留资源上限。格式错误或非 RSS/Atom 响应会明确记为源失败，不再被误记成“成功 0 条”。
+- **2026-12-31 本地 live CLI 实测**：CISA 30、Freebuf 20、Solidot 20、Krebs 10、Schneier 10 条解析成功；BleepingComputer 仍 HTTP 403、The Hacker News 两次请求后超时、CNVD 两次均 HTTP 521。此结果来自本地网络，不代表 CNB Runner 出口；CNB 上的 403/521 仍需按其构建日志观察。某个源的 feed 也可能正常返回 0 条，不等同请求失败。
+
 ### 可选翻译
 
 翻译默认关闭。配置 OpenAI Chat Completions 兼容的 HTTPS endpoint 和模型，并将 API key 作为 secret 注入：
@@ -172,7 +178,7 @@ git -c http.extraHeader="Authorization: Bearer <WRITE_TOKEN>" push origin main
 
 - **PDF 字体嵌入**：两个已踩过的坑及对策——(1) pdf-lib 对 CJK TTF 的运行时子集化（`subset: true`）会破坏字形渲染（乱字形），因此固定 `subset: false` 整体嵌入；(2) 字体残留 GSUB 时，ASCII 数字会被 fontkit 排版替换为高 gid 变体，而 pdf-lib 的 /W 宽度表未覆盖，渲染成 “2 0 2 6” 式异常间距，因此 `assets/font.ttf` 在构建期已剥离 GSUB/GPOS/GDEF 等排版表。代价：PDF 约 1.5MB，且部分阅读器的文本复制/提取不完整（无 ToUnicode 表）——**屏幕阅读与打印正常，文本提取受限**。
 - 本 MVP 未部署 Worker、未启用真实 Cron、未创建真实云端资源（见验收报告中的阻塞说明）。
-- RSS 抓取在部分网络环境/数据中心 IP 下会被源站拒绝（403/521/超时）；单源失败不影响整体，报告会记录失败原因。
+- RSS 抓取在部分网络环境/数据中心 IP 下会被源站拒绝（403/521/超时）；有限重试只能缓解临时网络故障，不能解除源站/WAF 的访问限制。单源失败不影响整体，报告会记录最终错误和重试次数。
 - 分类规则为关键词启发式，非精确分类；region 以源配置优先。
 - 安全相关性过滤同样为关键词启发式；自定义 source 的默认策略是过滤，需为可信安全源显式设为 `securityRelevance: "trusted"`。翻译需要外部 OpenAI-compatible provider 与 secret，译文可能有误；未配置时不会调用外部服务。
 - PDF 使用单一字重字体；无 CJK 字体时降级为 Helvetica（中文显示为 `?`）。
