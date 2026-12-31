@@ -2,8 +2,8 @@
   "sourceId": "cnvd",
   "sourceName": "CNVD 国家信息安全漏洞共享平台",
   "sourceUrl": "https://www.cnvd.org.cn/shareData/RssXml",
-  "fetchedAt": "2026-12-30T13:53:35.553Z",
+  "fetchedAt": "2026-12-31T03:41:02.026Z",
   "itemCount": 0,
   "items": [],
-  "error": "HTTP 521"
+  "error": "HTTP 521 (after 2 attempts)"
 }

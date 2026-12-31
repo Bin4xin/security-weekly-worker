@@ -2,8 +2,8 @@
   "sourceId": "thehackernews",
   "sourceName": "The Hacker News",
   "sourceUrl": "https://feeds.feedburner.com/TheHackersNews",
-  "fetchedAt": "2026-12-30T13:53:24.051Z",
+  "fetchedAt": "2026-12-31T03:40:38.039Z",
   "itemCount": 0,
   "items": [],
-  "error": "This operation was aborted"
+  "error": "fetch failed (after 2 attempts)"
 }

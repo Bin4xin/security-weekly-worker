@@ -1,19 +1,19 @@
 {
   "weekId": "2026-W53",
-  "generatedAt": "2026-12-30T13:53:19.188Z",
+  "generatedAt": "2026-12-31T03:40:32.451Z",
   "range": {
     "from": "2026-12-28",
     "to": "2027-01-03"
   },
   "mode": "live",
-  "totalEvents": 26,
+  "totalEvents": 25,
   "counts": {
     "byRegion": {
-      "domestic": 6,
+      "domestic": 5,
       "foreign": 20
     },
     "byCategory": {
-      "vuln": 7,
+      "vuln": 6,
       "incident": 9,
       "policy": 9,
       "other": 1
@@ -21,8 +21,8 @@
   },
   "processing": {
     "rawCount": 40,
-    "afterDedupe": 26,
-    "filteredByRelevance": 14,
+    "afterDedupe": 25,
+    "filteredByRelevance": 15,
     "mergedByUrl": 0,
     "mergedByTitle": 0,
     "mergedByCve": 0
@@ -136,22 +136,6 @@
       "category": "policy",
       "region": "domestic",
       "summary": "Anthropic 的客户端 Claude Desktop 被发现包含了一个加密模块 Umber Finch，会收集大量用户系统信息，包括地理位置与语言设置、设备唯一标识符、计算机硬件信息、网络及代理配置、用户活动记录、Windows 系统与安全状态、虚拟机及云服务器环境等。Anthropic 工程师 Addy Osmani 之后证实，该设备检测模块是为了识别账号农场等违反公司政策的行为，目前已被停用。Anthropic 官方网站对此做出了进一步说明，它已经释出了更新移除了 Umber Finch 模块。Anthropic 表示它于 2026 年 12 月 15 日至 27 日期间对不到十分之一的 Free、Pro、Max 和 Ultra 用户进行了欺诈检测测试，该测试未涉及 Team 或 Enterprise 用户，它将删除在这次测试中收集的数据，用户无需采取任何行动——除了在极少情况下，根据隐私政策，法律要求必须保留的数据。",
-      "cveIds": [],
-      "tags": [
-        "news",
-        "cn"
-      ]
-    },
-    {
-      "id": "url:cf762b83817c5ba8",
-      "title": "OpenSSH 10.7 释出",
-      "source": "Solidot 奇客（科技资讯，含安全报道）",
-      "sourceId": "solidot",
-      "url": "https://www.solidot.org/story?sid=86280",
-      "publishedAt": "2026-12-28T15:54:00.000Z",
-      "category": "vuln",
-      "region": "domestic",
-      "summary": "OpenSSH 10.7 释出。开发者表示在 AI 辅助 bug 发现时代将增加发布频率，让用户更快获得安全更新。开发者还表示欢迎报告 AI 发现的 bug——尤其是 bug 经过人工筛选、分析和测试用例验证，甚至还附带有修复建议。基于椭圆曲线加密标准 ECC P-256 最近报告存在弱点，OpenSSH 在生成新密钥时默认类型改为 NIST P-384，并新增了对后量子复合签名 ML-DSA-87 / ECDSA NIST 等的支持。",
       "cveIds": [],
       "tags": [
         "news",

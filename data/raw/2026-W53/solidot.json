@@ -2,9 +2,23 @@
   "sourceId": "solidot",
   "sourceName": "Solidot 奇客（科技资讯，含安全报道）",
   "sourceUrl": "https://www.solidot.org/index.rss",
-  "fetchedAt": "2026-12-30T13:53:38.966Z",
+  "fetchedAt": "2026-12-31T03:41:07.159Z",
   "itemCount": 20,
   "items": [
+    {
+      "title": "哈勃发现一颗正被母星磁虹吸的行星",
+      "url": "https://www.solidot.org/story?sid=86301",
+      "summary": "NASA 哈勃太空望远镜发现一颗太靠近母星，正被母星磁场虹吸的系外行星。这颗海王星大小的行星被称为 DS Tucanae A b，距离母星 DS Tuc A 大约 1300 万公里，公转一周仅八天。DS Tuc A 是一颗年轻的类太阳恒星，距离地球仅 140 光年。对行星的大气观测发现，其氢气正以每秒 100 到 400 公里被恒星吸取。研究人员估计，行星物质流失的速度可能超过每 10 亿年损失相当于四个地球质量的物质。这颗行星的质量不足地球的 15 倍，意味着其庞大的大气层最终可能会完全蒸发殆尽，仅剩一个致密的岩石内核。",
+      "publishedAt": "2026-12-30T16:01:27.000Z",
+      "categories": []
+    },
+    {
+      "title": "SpaceX 计划建造月球通信网络",
+      "url": "https://www.solidot.org/story?sid=86300",
+      "summary": "SpaceX 寻求美国政府批准部署一个由 605 颗卫星组成的卫星星座 Lunarlink。该系统设计为月球表面以及地月空间提供通信连接。SpaceX 将月球 Lunarlink 星座比作地球上的 Starlink 卫星互联网服务。根据 SpaceX 递交到美国 FTC 的申请，Lunarlink 通信网络将包含 288 颗绕月球运行的卫星以及 317 颗位于地月空间之间的卫星。申请文件未披露 Lunarlink 的预计成本或融资方案。SpaceX 表示，Lunarlink 有望在未来几年内降低月球探测任务的成本。",
+      "publishedAt": "2026-12-30T15:40:32.000Z",
+      "categories": []
+    },
     {
       "title": "监控视频拍到熊本地震断层破裂瞬间",
       "url": "https://www.solidot.org/story?sid=86299",
@@ -129,20 +143,6 @@
       "url": "https://www.solidot.org/story?sid=86281",
       "summary": "Anthropic 的客户端 Claude Desktop 被发现包含了一个加密模块 Umber Finch，会收集大量用户系统信息，包括地理位置与语言设置、设备唯一标识符、计算机硬件信息、网络及代理配置、用户活动记录、Windows 系统与安全状态、虚拟机及云服务器环境等。Anthropic 工程师 Addy Osmani 之后证实，该设备检测模块是为了识别账号农场等违反公司政策的行为，目前已被停用。Anthropic 官方网站对此做出了进一步说明，它已经释出了更新移除了 Umber Finch 模块。Anthropic 表示它于 2026 年 12 月 15 日至 27 日期间对不到十分之一的 Free、Pro、Max 和 Ultra 用户进行了欺诈检测测试，该测试未涉及 Team 或 Enterprise 用户，它将删除在这次测试中收集的数据，用户无需采取任何行动——除了在极少情况下，根据隐私政策，法律要求必须保留的数据。",
       "publishedAt": "2026-12-29T05:37:33.000Z",
-      "categories": []
-    },
-    {
-      "title": "OpenSSH 10.7 释出",
-      "url": "https://www.solidot.org/story?sid=86280",
-      "summary": "OpenSSH 10.7 释出。开发者表示在 AI 辅助 bug 发现时代将增加发布频率，让用户更快获得安全更新。开发者还表示欢迎报告 AI 发现的 bug——尤其是 bug 经过人工筛选、分析和测试用例验证，甚至还附带有修复建议。基于椭圆曲线加密标准 ECC P-256 最近报告存在弱点，OpenSSH 在生成新密钥时默认类型改为 NIST P-384，并新增了对后量子复合签名 ML-DSA-87 / ECDSA NIST 等的支持。",
-      "publishedAt": "2026-12-28T15:54:00.000Z",
-      "categories": []
-    },
-    {
-      "title": "科学家识别蜜蜂食物中缺少的营养",
-      "url": "https://www.solidot.org/story?sid=86279",
-      "summary": "气候变化、栖息地丧失以及农业日益集约化，蜜蜂越来越难以找到其生存繁衍所需的多样化开花植物。花蜜主要提供糖分，而花粉则提供生长发育所必需的蛋白质、脂肪、维生素及其它营养素。在这些营养素中，被称为甾醇（sterols）的脂类化合物蜜蜂无法自身合成，必须从食物中获取。当天然花粉匮乏时，养蜂人会提供人工食物，但这些人工食物缺乏蜜蜂所需的特定甾醇组合。研究团队通过基因工程改造了酵母菌 Yarrowia lipolytica，合成精确比例平衡的六种甾醇。实验显示，食用改良酵母的蜂群成功发育至蛹期的幼虫数量最高可达对照组蜂群的 15 倍。",
-      "publishedAt": "2026-12-28T15:26:19.000Z",
       "categories": []
     }
   ]
