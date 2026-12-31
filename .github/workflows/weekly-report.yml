@@ -1,0 +1,97 @@
+name: Weekly security report
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/weekly-report.yml"
+      - "assets/**"
+      - "package.json"
+      - "package-lock.json"
+      - "scripts/**"
+      - "src/**"
+      - "templates/**"
+      - "tsconfig.json"
+  workflow_dispatch:
+  schedule:
+    - cron: "0 1 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weekly-security-report-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type-check
+        run: npm run typecheck
+
+      - name: Run tests
+        run: npm run test:node
+
+      - name: Generate live report
+        run: npm run report:live -- --output-dir out
+
+      - name: Verify feed results
+        run: |
+          node --input-type=module <<'NODE'
+          import { appendFile, readFile, readdir } from "node:fs/promises";
+          import { join } from "node:path";
+
+          const rawRoot = "out/data/raw";
+          const week = (await readdir(rawRoot)).sort().at(-1);
+          if (!week) throw new Error("No raw feed results were generated");
+
+          const files = (await readdir(join(rawRoot, week)))
+            .filter((file) => file.endsWith(".json"))
+            .sort();
+          const results = await Promise.all(files.map(async (file) => {
+            const data = JSON.parse(await readFile(join(rawRoot, week, file), "utf8"));
+            return { name: data.sourceName, count: data.itemCount, error: data.error };
+          }));
+          const failed = results.filter((result) => result.error);
+          const rows = results.map((result) =>
+            `| ${result.name} | ${result.error ? `失败：${result.error.replaceAll("|", "\\|").replace(/\s+/g, " ")}` : `成功（${result.count} 条）`} |`
+          );
+          const summary = [
+            `## Feed check (${week})`,
+            "",
+            "| 数据源 | 结果 |",
+            "| --- | --- |",
+            ...rows,
+            "",
+            `失败源：${failed.length}/${results.length}`,
+            "",
+          ].join("\n");
+          console.log(summary);
+          await appendFile(process.env.GITHUB_STEP_SUMMARY, summary);
+          if (failed.length) process.exitCode = 1;
+          NODE
+
+      - name: Upload report and raw feed results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: weekly-report-${{ github.run_id }}
+          path: |
+            out/reports/**
+            out/data/**
+          if-no-files-found: warn
+          retention-days: 30

@@ -62,6 +62,10 @@ CLI 默认写到被忽略的 `out/`，不会提交；CNB 配置显式指定仓�
 npm run report:live -- --output-dir out
 ```
 
+### GitHub Actions 运行与验证
+
+`.github/workflows/weekly-report.yml` 会在相关代码推送到 `main`、手动触发以及每周一 **09:00（Asia/Shanghai，UTC 01:00）** 时运行。它执行类型检查和测试，再进行 live 抓取；若任一源失败，Action 会标红并在运行摘要中列出每源状态。Markdown、PDF、事件 JSON 和每源原始抓取结果作为 Actions artifact 保存 30 天，不会自动提交回仓库。可在仓库的 **Actions → Weekly security report** 中查看运行日志并下载 artifact。用它和 CNB 对比时，请以各源 raw JSON 中的状态为准；GitHub Runner 与 CNB 的网络出口可能不同。
+
 翻译仍是可选项。若需在 CNB 打开翻译，应把 `TRANSLATION_API_URL`、`TRANSLATION_API_KEY` 和可选 `TRANSLATION_MODEL` 放在受限的 CNB 密钥仓库，并通过 `.cnb.yml` 的 `imports` 引入；不要把 key 提交到源码仓库。CNB 定时任务以最后修改定时配置的用户身份运行，`CNB_TOKEN` 默认仅可访问当前仓库。新增的定时配置须推送到 CNB 仓库后才会生效；本次不会自动推送或启动远端任务。
 
 带模拟器的完整 Worker（本地 Artifacts + 本地 R2，均不需要 Cloudflare 凭证，需 git ≥ 2.32）：
